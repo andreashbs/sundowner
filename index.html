@@ -1316,6 +1316,23 @@
     font-weight: 500;
   }
 
+  /* Teamnamen verlinken auf ihre Statistikseite im Manager. Bewusst dezent:
+     erbt die Textfarbe (die Tabelle kommt auf hellem wie dunklem Grund vor)
+     und deutet die Verlinkung nur durch eine gepunktete Linie an. */
+  .lb-team a {
+    color: inherit;
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 3px;
+    transition: color 0.15s;
+  }
+
+  .lb-team a:hover,
+  .lb-team a:focus-visible {
+    color: var(--gold);
+    text-decoration-color: var(--gold);
+  }
+
   .lb-points {
     color: var(--gold);
     font-weight: 600;
@@ -2757,6 +2774,43 @@ function _similarity(a, b) {
   return (2 * inter) / (ba.length + bb.length);
 }
 
+// ── Verlinkung auf die Team-Statistikseiten im Manager ───────────────────────
+// Der Manager laeuft auf einer eigenen Subdomain, deshalb absolute Links.
+// WICHTIG: teamStatsSlug muss zeichengenau mit teamSlug() in
+// lib/logic/teamStats.ts des Manager-Projekts uebereinstimmen (erst
+// kleinschreiben, dann Umlaute ausschreiben, dann Rest zu Bindestrichen) --
+// weicht eine der beiden Seiten ab, laufen die Links ins Leere.
+var MANAGER_BASE_URL = "https://manager.sundowner-magdeburg.de";
+
+function _escapeHtmlText(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function teamStatsSlug(name) {
+  return String(name)
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+// Gibt den Teamnamen als Link zurueck -- oder nur den escapten Namen, falls
+// sich kein brauchbarer Slug bilden laesst (z.B. ein Name rein aus
+// Sonderzeichen), damit nie ein Link auf /teams/ ohne Slug entsteht.
+function teamStatsLink(name) {
+  var slug = teamStatsSlug(name);
+  var label = _escapeHtmlText(name);
+  if (!slug) return label;
+  return '<a href="' + MANAGER_BASE_URL + "/teams/" + slug + '">' + label + "</a>";
+}
+
 function lookupTeam() {
   const raw = document.getElementById('team-search-input').value.trim();
   const result = document.getElementById('team-search-result');
@@ -2887,6 +2941,7 @@ function lookupTeam() {
           Karte herunterladen
         </button>
         <div style="font-size:11px;color:rgba(250,246,236,0.3);font-family:'JetBrains Mono',monospace;">und poste es in deiner Insta Story</div>
+        <a href="${MANAGER_BASE_URL}/teams/${teamStatsSlug(matched)}" style="margin-left:auto;font-size:12px;font-weight:600;color:var(--gold);text-decoration:none;white-space:nowrap;">Alle Statistiken &amp; Head-to-Head →</a>
       </div>
     </div>`;
 }
@@ -3620,13 +3675,13 @@ function downloadICal() {
       rows +=
         "<tr>" +
         '<td><span class="lb-rank">' + medalOrRank(l.rank) + "</span></td>" +
-        '<td class="lb-team">' + escapeHtml(l.team) + "</td>" +
+        '<td class="lb-team">' + teamStatsLink(l.team) + "</td>" +
         '<td class="lb-points">' + pointsLabel(l.points) + "</td>" +
         (r
           ? '<td style="padding-left:32px; border-left: 1px solid rgba(21,21,26,0.08);"><span class="lb-rank">' +
             medalOrRank(r.rank) +
             "</span></td>" +
-            '<td class="lb-team">' + escapeHtml(r.team) + "</td>" +
+            '<td class="lb-team">' + teamStatsLink(r.team) + "</td>" +
             '<td class="lb-points">' + pointsLabel(r.points) + "</td>"
           : "<td></td><td></td><td></td>") +
         "</tr>";
@@ -3748,7 +3803,7 @@ function downloadICal() {
         rows +=
           "<tr>" +
           '<td><span class="lb-rank">' + medalOrRank(row.rank) + "</span></td>" +
-          '<td class="lb-team">' + escapeHtml(row.team) + "</td>" +
+          '<td class="lb-team">' + teamStatsLink(row.team) + "</td>" +
           '<td style="text-align:center;">' + row.participations + "</td>" +
           '<td style="text-align:center;">' + row.firstPlaces + "</td>" +
           '<td style="text-align:center;">' + row.secondPlaces + "</td>" +
