@@ -4,3 +4,15 @@ TheBadhorse/
 *.png
 .DS_Store
 test-fixtures/
+
+# Rohmaterial für die Videos — rund 1,1 GB, wird von der Website nicht
+# geladen. Bleibt lokal, gehört nicht in die Git-Historie.
+videos-raw/
+videos-story/
+
+# Die Originale zu den bereits versionierten .mp4 in der Galerie.
+# Nur die komprimierten .mp4 werden auf der Seite eingebunden.
+*.MOV
+
+# Lokale Werkzeug-Konfiguration
+.claude/
