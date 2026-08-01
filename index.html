@@ -907,9 +907,150 @@
   .gal-lightbox-prev { left: 24px; }
   .gal-lightbox-next { right: 24px; }
   .gal-lightbox-counter {
-    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    /* Sitzt oben, weil unten der Thumbnail-Streifen liegt */
+    position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
     font-family: 'JetBrains Mono', monospace; font-size: 12px;
     color: rgba(250,246,236,0.6); letter-spacing: 0.05em;
+    z-index: 4;
+  }
+
+  /* ---------- Galerie-Übersicht (Zwischenebene: Stop → alle Fotos) ---------- */
+  body.gal-locked { overflow: hidden; }
+  /* Das Trikot-Post-it liegt auf z-index 900 und würde sonst über der
+     Galerie kleben — solange eine Galerie-Ebene offen ist, tritt es zurück. */
+  body.gal-locked #trikot-postit { display: none; }
+
+  .gal-overview {
+    display: none;
+    position: fixed; inset: 0; z-index: 490;
+    background: var(--cream);
+    flex-direction: column;
+  }
+  .gal-overview.open { display: flex; }
+
+  .gal-ov-bar {
+    flex: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 18px 5vw;
+    border-bottom: 1px solid rgba(21,21,26,0.10);
+    background: var(--cream);
+  }
+  .gal-ov-title {
+    font-family: 'Badhorse', 'Fredoka', sans-serif;
+    font-size: 20px; line-height: 1.2;
+  }
+  .gal-ov-count {
+    display: block; margin-top: 2px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    letter-spacing: 0.05em; color: rgba(21,21,26,0.5);
+  }
+  .gal-ov-close {
+    flex: none; width: 40px; height: 40px; border-radius: 50%;
+    background: none; border: 1px solid rgba(21,21,26,0.2);
+    color: var(--ink); font-size: 26px; line-height: 1; cursor: pointer;
+    font-family: sans-serif;
+  }
+  .gal-ov-close:hover { background: rgba(21,21,26,0.06); }
+
+  .gal-ov-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 22px 5vw 60px; }
+
+  .gal-masonry { columns: 4 220px; column-gap: 14px; }
+
+  .gal-cell {
+    position: relative; break-inside: avoid; display: block;
+    width: 100%; margin: 0 0 14px; padding: 0; border: 0;
+    border-radius: 10px; overflow: hidden; cursor: pointer;
+    background: #e6ddcc;
+    transition: transform .35s cubic-bezier(.2,.8,.2,1), filter .35s ease;
+  }
+  /* Höhe steht über das Seitenverhältnis aus dem Manifest fest, bevor das
+     Bild geladen ist — sonst rutscht das Masonry-Layout beim Nachladen. */
+  .gal-cell::before { content: ''; display: block; padding-top: calc(var(--gal-ar, 0.75) * 100%); }
+  .gal-cell img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0; transition: opacity .45s ease;
+  }
+  .gal-cell img.ready { opacity: 1; }
+  .gal-cell::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(100deg, #e6ddcc 30%, #f3ecdd 50%, #e6ddcc 70%);
+    background-size: 220% 100%; animation: galShimmer 1.4s linear infinite;
+    transition: opacity .4s ease;
+  }
+  .gal-cell.loaded::after { opacity: 0; }
+  @keyframes galShimmer { from { background-position: 180% 0 } to { background-position: -40% 0 } }
+
+  /* Das Gehoverte tritt vor, der Rest tritt zurück */
+  .gal-masonry:hover .gal-cell { filter: brightness(.72) saturate(.8); }
+  .gal-masonry:hover .gal-cell:hover { filter: none; transform: scale(1.02); z-index: 2; }
+  .gal-cell:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; filter: none !important; }
+
+  .gal-cell-video {
+    position: absolute; top: 10px; right: 10px; z-index: 3;
+    width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+
+  /* ---------- Lightbox mit Thumbnail-Streifen ---------- */
+  /* Solange die Lightbox offen ist, tritt die Kopfzeile der Übersicht weg —
+     sonst scheinen Titel und ein zweites Kreuz durch den Hintergrund.
+     visibility statt display, damit die Scrollposition erhalten bleibt. */
+  body.gal-lb-open .gal-ov-bar { visibility: hidden; }
+
+  .gal-lightbox.open { flex-direction: column; }
+  .gal-lightbox-stage {
+    flex: 1; width: 100%; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 56px 78px 10px;
+  }
+  .gal-lightbox img,
+  .gal-lightbox video { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+  .gal-strip-wrap { position: relative; width: 100%; flex: none; }
+  .gal-strip {
+    display: flex; gap: 8px; overflow-x: auto; scroll-behavior: smooth;
+    padding: 14px 40px 20px; scrollbar-width: none;
+  }
+  .gal-strip::-webkit-scrollbar { display: none; }
+  .gal-strip button {
+    flex: none; width: 74px; height: 52px; padding: 0; cursor: pointer;
+    border: 2px solid transparent; border-radius: 6px; overflow: hidden;
+    background: #2a2733; opacity: .5;
+    transition: opacity .25s ease, border-color .25s ease, transform .25s ease;
+  }
+  .gal-strip button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gal-strip button:hover { opacity: .85; }
+  .gal-strip button[aria-current="true"] {
+    opacity: 1; border-color: var(--gold); transform: translateY(-2px);
+  }
+
+  /* Gestaffelter Blur an den Streifenrändern statt hartem Abschnitt */
+  .gal-fade { position: absolute; top: 0; bottom: 0; width: 76px; pointer-events: none; z-index: 3; }
+  .gal-fade-l { left: 0; } .gal-fade-r { right: 0; }
+  .gal-fade i { position: absolute; inset: 0; display: block; }
+  .gal-fade-l i:nth-child(1) { backdrop-filter: blur(1px); -webkit-mask-image: linear-gradient(to right,#000 0%,#000 25%,transparent 45%); mask-image: linear-gradient(to right,#000 0%,#000 25%,transparent 45%); }
+  .gal-fade-l i:nth-child(2) { backdrop-filter: blur(3px); -webkit-mask-image: linear-gradient(to right,#000 0%,#000 12%,transparent 30%); mask-image: linear-gradient(to right,#000 0%,#000 12%,transparent 30%); }
+  .gal-fade-l i:nth-child(3) { backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(to right,#000 0%,transparent 16%); mask-image: linear-gradient(to right,#000 0%,transparent 16%); }
+  .gal-fade-r i:nth-child(1) { backdrop-filter: blur(1px); -webkit-mask-image: linear-gradient(to left,#000 0%,#000 25%,transparent 45%); mask-image: linear-gradient(to left,#000 0%,#000 25%,transparent 45%); }
+  .gal-fade-r i:nth-child(2) { backdrop-filter: blur(3px); -webkit-mask-image: linear-gradient(to left,#000 0%,#000 12%,transparent 30%); mask-image: linear-gradient(to left,#000 0%,#000 12%,transparent 30%); }
+  .gal-fade-r i:nth-child(3) { backdrop-filter: blur(8px); -webkit-mask-image: linear-gradient(to left,#000 0%,transparent 16%); mask-image: linear-gradient(to left,#000 0%,transparent 16%); }
+
+  @media (max-width: 820px) {
+    .gal-masonry { columns: 2 150px; column-gap: 10px; }
+    .gal-cell { margin-bottom: 10px; }
+    .gal-lightbox-stage { padding: 52px 12px 8px; }
+    .gal-lightbox-nav { display: none; }   /* auf Touch wird gewischt */
+    .gal-strip { padding: 12px 24px 16px; }
+    .gal-strip button { width: 60px; height: 44px; }
+    .gal-fade { width: 46px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gal-cell, .gal-strip { transition: none; scroll-behavior: auto; }
+    .gal-cell::after { animation: none; }
+    .gal-masonry:hover .gal-cell:hover { transform: none; }
   }
 
   /* Leaderboard Styling */
@@ -2043,13 +2184,30 @@
       </div>
     </div>
 
-    <div class="gal-lightbox" id="galLightbox">
-      <button class="gal-lightbox-close" onclick="closeLightbox()">&times;</button>
-      <button class="gal-lightbox-nav gal-lightbox-prev" onclick="navLightbox(-1)">&#8249;</button>
-      <img id="galLightboxImg" src="" alt="">
-      <video id="galLightboxVideo" controls playsinline style="display:none;"></video>
-      <button class="gal-lightbox-nav gal-lightbox-next" onclick="navLightbox(1)">&#8250;</button>
+    <div class="gal-overview" id="galOverview" role="dialog" aria-modal="true" aria-label="Galerie-Übersicht">
+      <div class="gal-ov-bar">
+        <div class="gal-ov-title" id="galOverviewTitle"></div>
+        <button class="gal-ov-close" id="galOverviewClose" aria-label="Übersicht schließen">&times;</button>
+      </div>
+      <div class="gal-ov-scroll">
+        <div class="gal-masonry" id="galMasonry"></div>
+      </div>
+    </div>
+
+    <div class="gal-lightbox" id="galLightbox" role="dialog" aria-modal="true" aria-label="Foto-Ansicht">
       <div class="gal-lightbox-counter" id="galLightboxCounter"></div>
+      <button class="gal-lightbox-close" onclick="closeLightbox()" aria-label="Schließen">&times;</button>
+      <button class="gal-lightbox-nav gal-lightbox-prev" onclick="navLightbox(-1)" aria-label="Vorheriges">&#8249;</button>
+      <button class="gal-lightbox-nav gal-lightbox-next" onclick="navLightbox(1)" aria-label="Nächstes">&#8250;</button>
+      <div class="gal-lightbox-stage" id="galLightboxStage">
+        <img id="galLightboxImg" src="" alt="">
+        <video id="galLightboxVideo" controls playsinline style="display:none;"></video>
+      </div>
+      <div class="gal-strip-wrap">
+        <span class="gal-fade gal-fade-l"><i></i><i></i><i></i></span>
+        <span class="gal-fade gal-fade-r"><i></i><i></i><i></i></span>
+        <div class="gal-strip" id="galLightboxStrip"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -3033,15 +3191,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
         item.classList.add('has-photos');
         window._galleryData = window._galleryData || {};
-        window._galleryData[stop] = photos;
+        // Ein Manifest-Eintrag ist entweder ein reiner Dateiname (altes Format)
+        // oder ein Objekt mit Maßen. galNormalize bringt beides auf eine Form,
+        // damit ein noch nicht neu gebautes Manifest die Galerie nicht lahmlegt.
+        const items = photos.map(galNormalize);
+        window._galleryData[stop] = items;
 
         const cover = document.createElement('img');
         cover.className = 'gal-thumb-img';
-        cover.src = `gallery/${stop}/thumbs/${galThumbName(photos[0])}`;
+        cover.src = `gallery/${stop}/thumbs/${galThumbName(items[0].n)}`;
         cover.alt = '';
+        cover.loading = 'lazy';
         item.insertBefore(cover, item.firstChild);
 
-        const videoCount = photos.filter(isGalVideo).length;
+        const videoCount = items.filter(it => isGalVideo(it.n)).length;
         if (videoCount > 0) {
           const badge = document.createElement('div');
           badge.className = 'gal-thumb-video-badge';
@@ -3051,9 +3214,15 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const statusEl = item.querySelector('.gal-status');
         const label = videoCount > 0 ? 'Fotos & Videos' : 'Fotos';
-        if (statusEl) statusEl.textContent = `${photos.length} ${label}`;
+        if (statusEl) statusEl.textContent = `${items.length} ${label}`;
 
-        item.addEventListener('click', () => openLightbox(stop, 0));
+        // Klick öffnet nicht mehr direkt Bild 1, sondern erst die Übersicht.
+        const title = item.querySelector('.gal-label');
+        const date = item.querySelector('.gal-date');
+        item.addEventListener('click', () => openGalOverview(stop, {
+          title: title ? title.textContent : 'Galerie',
+          date: date ? date.textContent : ''
+        }));
       });
     })
     .catch(() => {});
@@ -3064,8 +3233,16 @@ document.addEventListener('DOMContentLoaded', function() {
   function galThumbName(name) {
     return isGalVideo(name) ? name.replace(/\.mp4$/i, '.jpg') : name;
   }
+  // Altes Manifest-Format: "IMG_1234.jpg". Neues: {"n":"IMG_1234.jpg","w":400,"h":300}.
+  // Ohne Maße wird 4:3 angenommen — dann rutscht das Layout beim Laden etwas,
+  // kaputt geht aber nichts.
+  function galNormalize(entry) {
+    if (typeof entry === 'string') return { n: entry, w: 4, h: 3 };
+    return { n: entry.n, w: entry.w || 4, h: entry.h || 3 };
+  }
   window.isGalVideo = isGalVideo;
   window.galThumbName = galThumbName;
+  window.galNormalize = galNormalize;
 
   // Auto-update Spieltage
   const stop5Date = new Date('2026-07-09');
@@ -3484,59 +3661,205 @@ function generateTeamCard() {
 let _lightboxStop = null;
 let _lightboxIdx = 0;
 
+/* ---------- Übersicht: alle Fotos eines Stops als Masonry ---------- */
+function openGalOverview(stop, meta) {
+  const items = window._galleryData && window._galleryData[stop];
+  if (!items || !items.length) return;
+  _lightboxStop = stop;
+
+  const vids = items.filter(it => window.isGalVideo(it.n)).length;
+  const counts = [`${items.length - vids} Fotos`];
+  if (vids) counts.push(`${vids} Videos`);
+
+  const titleEl = document.getElementById('galOverviewTitle');
+  titleEl.textContent = (meta && meta.title) || 'Galerie';
+  const sub = document.createElement('span');
+  sub.className = 'gal-ov-count';
+  sub.textContent = [(meta && meta.date) || '', counts.join(' · ')].filter(Boolean).join(' · ');
+  titleEl.appendChild(sub);
+
+  renderGalMasonry(stop);
+  document.getElementById('galOverview').classList.add('open');
+  document.body.classList.add('gal-locked');
+  document.getElementById('galOverviewClose').focus();
+}
+
+function closeGalOverview() {
+  document.getElementById('galOverview').classList.remove('open');
+  document.body.classList.remove('gal-locked');
+}
+
+function renderGalMasonry(stop) {
+  const items = window._galleryData[stop];
+  const grid = document.getElementById('galMasonry');
+  grid.textContent = '';
+  const frag = document.createDocumentFragment();
+
+  items.forEach((it, i) => {
+    const cell = document.createElement('button');
+    cell.className = 'gal-cell';
+    cell.type = 'button';
+    cell.style.setProperty('--gal-ar', it.h / it.w);
+    cell.setAttribute('aria-label', `Bild ${i + 1} von ${items.length} öffnen`);
+
+    const img = document.createElement('img');
+    img.src = `gallery/${stop}/thumbs/${window.galThumbName(it.n)}`;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    const done = () => { img.classList.add('ready'); cell.classList.add('loaded'); };
+    img.addEventListener('load', done);
+    img.addEventListener('error', done);   // sonst schimmert eine fehlende Datei ewig
+    if (img.complete) done();
+    cell.appendChild(img);
+
+    if (window.isGalVideo(it.n)) {
+      cell.insertAdjacentHTML('beforeend',
+        '<span class="gal-cell-video"><svg width="13" height="13" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg></span>');
+    }
+
+    cell.addEventListener('click', () => openLightbox(stop, i));
+    frag.appendChild(cell);
+  });
+
+  grid.appendChild(frag);
+  document.querySelector('.gal-ov-scroll').scrollTop = 0;
+}
+
+/* ---------- Lightbox ---------- */
 function openLightbox(stop, idx) {
-  const photos = window._galleryData && window._galleryData[stop];
-  if (!photos || !photos.length) return;
+  const items = window._galleryData && window._galleryData[stop];
+  if (!items || !items.length) return;
   _lightboxStop = stop;
   _lightboxIdx = idx;
+  buildGalStrip(stop);
   renderLightbox();
   document.getElementById('galLightbox').classList.add('open');
+  document.body.classList.add('gal-locked', 'gal-lb-open');
 }
 
 function closeLightbox() {
   document.getElementById('galLightbox').classList.remove('open');
+  document.body.classList.remove('gal-lb-open');
   const video = document.getElementById('galLightboxVideo');
   video.pause();
   video.removeAttribute('src');
   video.load();
+  // Die Übersicht bleibt dahinter offen. Erst wenn auch die zu ist,
+  // darf die Seite wieder scrollen.
+  if (!document.getElementById('galOverview').classList.contains('open')) {
+    document.body.classList.remove('gal-locked');
+  }
 }
 
 function navLightbox(dir) {
-  const photos = window._galleryData[_lightboxStop];
-  _lightboxIdx = (_lightboxIdx + dir + photos.length) % photos.length;
+  const items = window._galleryData[_lightboxStop];
+  _lightboxIdx = (_lightboxIdx + dir + items.length) % items.length;
   renderLightbox();
 }
 
+function goLightbox(i) {
+  _lightboxIdx = i;
+  renderLightbox();
+}
+
+function buildGalStrip(stop) {
+  const items = window._galleryData[stop];
+  const strip = document.getElementById('galLightboxStrip');
+  strip.textContent = '';
+  const frag = document.createDocumentFragment();
+
+  items.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Zu Bild ${i + 1}`);
+    const im = document.createElement('img');
+    im.src = `gallery/${stop}/thumbs/${window.galThumbName(it.n)}`;
+    im.alt = '';
+    im.loading = 'lazy';
+    b.appendChild(im);
+    b.addEventListener('click', () => goLightbox(i));
+    frag.appendChild(b);
+  });
+
+  strip.appendChild(frag);
+}
+
 function renderLightbox() {
-  const photos = window._galleryData[_lightboxStop];
-  const name = photos[_lightboxIdx];
+  const items = window._galleryData[_lightboxStop];
+  const it = items[_lightboxIdx];
   const img = document.getElementById('galLightboxImg');
   const video = document.getElementById('galLightboxVideo');
 
-  if (window.isGalVideo(name)) {
+  if (window.isGalVideo(it.n)) {
     video.pause();
-    video.src = `gallery/${_lightboxStop}/${name}`;
+    video.src = `gallery/${_lightboxStop}/${it.n}`;
     video.style.display = '';
     img.style.display = 'none';
+    img.removeAttribute('src');
     video.play().catch(() => {});
   } else {
     video.pause();
     video.removeAttribute('src');
     video.style.display = 'none';
     img.style.display = '';
-    img.src = `gallery/${_lightboxStop}/${name}`;
+    img.src = `gallery/${_lightboxStop}/${it.n}`;
   }
 
-  document.getElementById('galLightboxCounter').textContent = `${_lightboxIdx + 1} / ${photos.length}`;
+  document.getElementById('galLightboxCounter').textContent = `${_lightboxIdx + 1} / ${items.length}`;
+
+  // Aktives Bild im Streifen markieren und mittig scrollen
+  const strip = document.getElementById('galLightboxStrip');
+  Array.from(strip.children).forEach((b, i) => {
+    const on = i === _lightboxIdx;
+    b.setAttribute('aria-current', String(on));
+    if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' });
+  });
+
+  // Nachbarbilder vorladen, damit das Blättern nicht flackert
+  [_lightboxIdx - 1, _lightboxIdx + 1].forEach(j => {
+    const nb = items[(j + items.length) % items.length];
+    if (nb && !window.isGalVideo(nb.n)) new Image().src = `gallery/${_lightboxStop}/${nb.n}`;
+  });
 }
+
+document.getElementById('galOverviewClose').addEventListener('click', closeGalOverview);
+
+// Klick neben das Bild schließt die Lightbox
+document.getElementById('galLightboxStage').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closeLightbox();
+});
 
 document.addEventListener('keydown', (e) => {
   const lb = document.getElementById('galLightbox');
-  if (!lb || !lb.classList.contains('open')) return;
-  if (e.key === 'Escape') closeLightbox();
-  if (e.key === 'ArrowLeft') navLightbox(-1);
-  if (e.key === 'ArrowRight') navLightbox(1);
+  const ov = document.getElementById('galOverview');
+
+  if (lb && lb.classList.contains('open')) {
+    if (e.key === 'Escape') closeLightbox();
+    if (e.key === 'ArrowLeft') navLightbox(-1);
+    if (e.key === 'ArrowRight') navLightbox(1);
+    if (e.key === 'Home') { e.preventDefault(); goLightbox(0); }
+    if (e.key === 'End') { e.preventDefault(); goLightbox(window._galleryData[_lightboxStop].length - 1); }
+    return;
+  }
+  if (ov && ov.classList.contains('open') && e.key === 'Escape') closeGalOverview();
 });
+
+// Auf Touch-Geräten wird gewischt — dort sind die Pfeile ausgeblendet
+(function () {
+  const stage = document.getElementById('galLightboxStage');
+  if (!stage) return;
+  let x0 = 0, y0 = 0;
+  stage.addEventListener('touchstart', (e) => {
+    x0 = e.touches[0].clientX;
+    y0 = e.touches[0].clientY;
+  }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) navLightbox(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
 
 function switchStatsTab(id) {
   document.querySelectorAll('.stats-tab').forEach(btn => {
