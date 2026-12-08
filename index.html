@@ -1751,6 +1751,7 @@
       <a href="#die-idee">Die Idee</a>
       <a href="#regeln">So funktioniert's</a>
       <a href="#termine">Termine</a>
+      <a href="#turnier">Live-Turnier</a>
       <a href="#galerie">Galerie</a>
       <a href="#leaderboard">Leaderboard</a>
       <a href="#stats">Head-to-Head</a>
@@ -1768,6 +1769,7 @@
     <a href="#die-idee" onclick="document.querySelector('.mobile-menu').classList.remove('open');document.querySelector('.nav-burger').classList.remove('open');">Die Idee</a>
     <a href="#regeln" onclick="document.querySelector('.mobile-menu').classList.remove('open');document.querySelector('.nav-burger').classList.remove('open');">So funktioniert's</a>
     <a href="#termine" onclick="document.querySelector('.mobile-menu').classList.remove('open');document.querySelector('.nav-burger').classList.remove('open');">Termine</a>
+    <a href="#turnier" onclick="document.querySelector('.mobile-menu').classList.remove('open');document.querySelector('.nav-burger').classList.remove('open');">Live-Turnier</a>
     <a href="#galerie" onclick="document.querySelector('.mobile-menu').classList.remove('open');document.querySelector('.nav-burger').classList.remove('open');">Galerie</a>
     <a href="#leaderboard" onclick="document.querySelector('.mobile-menu').classList.remove('open');document.querySelector('.nav-burger').classList.remove('open');">Leaderboard</a>
     <a href="#stats" onclick="document.querySelector('.mobile-menu').classList.remove('open');document.querySelector('.nav-burger').classList.remove('open');">Head-to-Head</a>
@@ -2051,7 +2053,7 @@
         <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(27,26,58,0.1); font-size: 13px; color: rgba(21,21,26,0.7); text-align: center;">
           <strong>Ab Platz 7:</strong> 0 Punkte | <strong>Saisonsieger:</strong> Höchste Punktzahl nach allen 6 Stops
         <div style="margin-top: 30px; padding: 15px; background: rgba(237,168,59,0.1); border-left: 3px solid var(--gold); border-radius: 6px; font-size: 13px; color: rgba(21,21,26,0.8);">
-          <div style="font-family:'Badhorse', 'Fredoka', sans-serif; font-size: 18px; color: var(--ink); margin-bottom: 12px; font-weight: 400;">📝 Ergebniseintragung</div> Nach der Anmeldung erhalten alle Teams einen Link zu ihrer persönlichen Teamseite von Tournify. Dort werden die Ergebnisse nach jedem Spiel selbstständig eingetragen. Vor Ort erfolgt keine separate Ansetzung.
+          <div style="font-family:'Badhorse', 'Fredoka', sans-serif; font-size: 18px; color: var(--ink); margin-bottom: 12px; font-weight: 400;">📝 Ergebniseintragung</div> Nach der ersten Anmeldung erhält jedes Team einen persönlichen Team-Link, der für die ganze Saison gilt. Darüber meldet ihr euch für weitere Stops an und tragt am Spieltag nach jedem Spiel eure Ergebnisse selbst ein. Vor Ort erfolgt keine separate Ansetzung.
         </div>
 
         </div>
@@ -2087,7 +2089,46 @@
 
     </div>
   </div>
-</section><div class="leaderboard-galerie-wrapper">
+</section>
+
+<!-- Turnier-Bereich: bettet den Sundowner Manager ein (feste Adresse
+     /turnier). Zeigt automatisch den naechsten Stop mit Anmeldung, am
+     Spieltag den Live-Spielplan und danach die Ergebnisse -- hier muss nie
+     ein Link angepasst werden. Die Hoehe meldet der Manager selbst
+     (postMessage "sundowner-manager:height"). -->
+<section class="section" id="turnier">
+  <div class="section-wrap">
+    <div class="section-head">
+      <div>
+        <div class="section-label">Was läuft gerade?</div>
+        <div class="section-title">Live-Turnier</div>
+      </div>
+    </div>
+    <iframe
+      id="turnier-frame"
+      src="https://manager.sundowner-magdeburg.de/turnier?embed=1"
+      title="Sundowner Live-Turnier: Anmeldung, Spielplan und Ergebnisse"
+      loading="lazy"
+      style="width:100%; height:640px; border:0; border-radius:16px; background:var(--cream); display:block;"
+    ></iframe>
+    <p style="margin-top:12px; font-size:12px; color:rgba(21,21,26,0.5); text-align:right;">
+      <a href="https://manager.sundowner-magdeburg.de/turnier" target="_blank" rel="noopener" style="color:inherit;">In eigenem Fenster öffnen ↗</a>
+    </p>
+  </div>
+</section>
+<script>
+  (function () {
+    var MANAGER_ORIGIN = "https://manager.sundowner-magdeburg.de";
+    window.addEventListener("message", function (event) {
+      if (event.origin !== MANAGER_ORIGIN) return;
+      var data = event.data;
+      if (!data || data.type !== "sundowner-manager:height" || typeof data.height !== "number") return;
+      var frame = document.getElementById("turnier-frame");
+      if (frame) frame.style.height = Math.max(320, Math.min(data.height + 8, 6000)) + "px";
+    });
+  })();
+</script>
+<div class="leaderboard-galerie-wrapper">
   <div class="lb-col">
 <section class="section" id="leaderboard">
   <div class="section-wrap">
