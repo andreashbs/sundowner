@@ -184,7 +184,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 /* =========================================================
    Einstellungen
@@ -192,8 +192,8 @@ const VERSION = '1.0.0';
 const DEFAULTS = {
   prepare: 5, half1: 360, break: 20, half2: 360, changeover: 180,
   rounds: 10, startRound: 1, countdownN: 3,
-  signals: { countdown: 'beep', start1: 'whistle', end1: 'gong', start2: 'fivetone', end2: 'gong2bright' },
-  cdChange: false, volume: 0.9, keepAlive: true,
+  signals: { countdown: 'beep', start1: 'whistle', end1: 'gong', start2: 'whistle', end2: 'gongend' },
+  cdChange: false, volume: 0.9, keepAlive: true, v: 2,
 };
 const LIMITS = {
   prepare: [0, 60], half1: [15, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
@@ -204,6 +204,8 @@ let S = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || '{}');
+    // v2: Töne wie im bisherigen Tabata-Timer -> alte Signal-Auswahl zurücksetzen
+    if ((s.v || 1) < 2) { delete s.signals; s.v = 2; }
     return { ...DEFAULTS, ...s, signals: { ...DEFAULTS.signals, ...(s.signals || {}) } };
   } catch (e) { return structuredClone(DEFAULTS); }
 }
@@ -278,28 +280,6 @@ function noise() {
   }
   return noiseBuf;
 }
-function whistle(t, dur) {
-  // Schiedsrichterpfiff: hoher Ton mit schnellem Trillern + etwas Luftrauschen
-  const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = 3150; o._t = t;
-  const lfo = ctx.createOscillator(); lfo.frequency.value = 26; lfo._t = t;
-  const lg = ctx.createGain(); lg.gain.value = 220;
-  lfo.connect(lg).connect(o.frequency);
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.55, t + 0.02);
-  g.gain.setValueAtTime(0.55, t + dur - 0.05);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master);
-  const n = ctx.createBufferSource(); n.buffer = noise(); n._t = t;
-  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3150; bp.Q.value = 6;
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.0001, t);
-  ng.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
-  ng.gain.setValueAtTime(0.35, t + dur - 0.05);
-  ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  n.connect(bp).connect(ng).connect(master);
-  track(o, t + dur + 0.02); track(lfo, t + dur + 0.02); track(n, t + dur + 0.02);
-}
 function bell(t, f, dur, peak) {
   // Glocken-/Gongklang aus mehreren, unterschiedlich schnell abklingenden Teiltönen
   const parts = [[1, 1, 1], [2, 0.45, 0.7], [3, 0.25, 0.5], [4.2, 0.15, 0.35], [5.4, 0.08, 0.25]];
@@ -309,18 +289,73 @@ function bell(t, f, dur, peak) {
     track(o, t + dur * dd + 0.05);
   }
 }
+// Klänge nach Andreas' bisherigem Tabata-Timer nachgebaut (ausgemessen am 09.12.2026)
+function partials(t, list, peak) {
+  // list: [Frequenz, Lautstärke 0..1, Abklingzeit in s]
+  for (const [f, a, d] of list) {
+    const o = ctx.createOscillator(); o.frequency.value = f; o._t = t;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak * a, t + 0.003);
+    g.gain.setTargetAtTime(0.0001, t + 0.003, d / 4.6); // nach d Sekunden ~40 dB leiser
+    o.connect(g).connect(master);
+    track(o, t + d + 0.1);
+  }
+}
+function tabataBeep(t) {
+  // kurzer, obertonreicher Piep (~525 Hz Grundton, kräftige Obertöne bei 1040/1580/2620 Hz), 0,14 s
+  const list = [[524, 0.55], [1041, 1], [1581, 0.9], [2620, 0.6], [3151, 0.4]];
+  for (const [f, a] of list) {
+    const o = ctx.createOscillator(); o.frequency.value = f; o._t = t;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12 * a, t + 0.004);
+    g.gain.setValueAtTime(0.12 * a, t + 0.11);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    o.connect(g).connect(master);
+    track(o, t + 0.17);
+  }
+}
+function peaWhistle(t, dur) {
+  // Trillerpfeife: steigt in 40 ms von ~2400 auf ~2880 Hz, dann Kugel-Rasseln (~22 Hz) + Luftrauschen
+  const f0 = 2880;
+  const o = ctx.createOscillator(); o.type = 'sine'; o._t = t;
+  o.frequency.setValueAtTime(2350, t);
+  o.frequency.exponentialRampToValueAtTime(f0, t + 0.045);
+  const lfo = ctx.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 22; lfo._t = t;
+  const lg = ctx.createGain(); lg.gain.value = 70;
+  lfo.connect(lg).connect(o.frequency);
+  const am = ctx.createGain(); am.gain.value = 0.85;
+  const amd = ctx.createGain(); amd.gain.value = 0.15; lfo.connect(amd).connect(am.gain);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.7, t + 0.012);
+  g.gain.setValueAtTime(0.62, t + dur - 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(am).connect(g).connect(master);
+  const o2 = ctx.createOscillator(); o2._t = t; o2.frequency.value = f0 * 2; // leiser Oberton
+  const g2 = ctx.createGain(); g2.gain.value = 0.06; o2.connect(g2).connect(g);
+  const n = ctx.createBufferSource(); n.buffer = noise(); n._t = t;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f0; bp.Q.value = 5;
+  const ng = ctx.createGain(); ng.gain.value = 0.5;
+  n.connect(bp).connect(ng).connect(g);
+  const end = t + dur + 0.02;
+  track(o, end); track(lfo, end); track(o2, end); track(n, end);
+}
+// Heller Pausengong: Hauptton 2250 Hz, tieferer Ton 1270 Hz klingt am längsten nach
+const GONG = [[2251, 1, 2.4], [1272, 0.3, 3.2], [3356, 0.08, 1.2], [3231, 0.04, 1.0], [4579, 0.22, 0.5], [7350, 0.06, 0.15], [9862, 0.1, 0.12], [11950, 0.1, 0.1]];
 const SOUNDS = {
-  none:        { label: 'Kein Ton',          len: 0,   play() {} },
-  beep:        { label: 'Piep',              len: 0.2, play(t) { tone(t, 1046, 0.18, 'triangle', 0.7); } },
-  beephigh:    { label: 'Piep hoch',         len: 0.2, play(t) { tone(t, 1568, 0.18, 'triangle', 0.7); } },
-  whistle:     { label: 'Pfiff',             len: 0.8, play(t) { whistle(t, 0.75); } },
-  whistle2:    { label: 'Doppelpfiff',       len: 1.1, play(t) { whistle(t, 0.3); whistle(t + 0.42, 0.65); } },
-  whistlelong: { label: 'Langer Pfiff',      len: 1.6, play(t) { whistle(t, 1.5); } },
-  gong:        { label: 'Pausengong',        len: 2.6, play(t) { bell(t, 659, 2.2); bell(t + 0.55, 523, 2.6); } },
-  gongbright:  { label: 'Heller Gong',       len: 2.2, play(t) { bell(t, 1319, 1.6, 0.4); bell(t + 0.45, 1047, 2, 0.4); } },
-  gong2bright: { label: '2× heller Gong',    len: 3.6, play(t) { for (const d of [0, 1.4]) { bell(t + d, 1319, 1.6, 0.4); bell(t + d + 0.45, 1047, 2, 0.4); } } },
-  fivetone:    { label: 'Fünfton',           len: 1.1, play(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.14, f, i === 4 ? 0.45 : 0.12, 'square', 0.22)); } },
-  horn:        { label: 'Hupe',              len: 1.2, play(t) { tone(t, 233, 1.1, 'sawtooth', 0.35); tone(t, 349, 1.1, 'sawtooth', 0.3); tone(t, 466, 1.1, 'sawtooth', 0.2); } },
+  none:        { label: 'Kein Ton',            play() {} },
+  beep:        { label: 'Piep (wie bisher)',   play(t) { tabataBeep(t); } },
+  beepsoft:    { label: 'Piep weich',          play(t) { tone(t, 1046, 0.18, 'triangle', 0.7); } },
+  whistle:     { label: 'Pfiff (wie bisher)',  play(t) { peaWhistle(t, 0.45); } },
+  whistle2:    { label: 'Doppelpfiff',         play(t) { peaWhistle(t, 0.25); peaWhistle(t + 0.4, 0.45); } },
+  whistlelong: { label: 'Langer Pfiff',        play(t) { peaWhistle(t, 1.3); } },
+  gong:        { label: 'Pausengong (wie bisher)', play(t) { partials(t, GONG, 0.55); } },
+  gongend:     { label: 'Endgong (wie bisher)',    play(t) { for (const d of [0, 0.26, 0.51]) partials(t + d, GONG, 0.5); } },
+  dingdong:    { label: 'Ding-Dong',           play(t) { bell(t, 659, 2.2); bell(t + 0.55, 523, 2.6); } },
+  fivetone:    { label: 'Fünfton',             play(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.14, f, i === 4 ? 0.45 : 0.12, 'square', 0.22)); } },
+  horn:        { label: 'Hupe',                play(t) { tone(t, 233, 1.1, 'sawtooth', 0.35); tone(t, 349, 1.1, 'sawtooth', 0.3); tone(t, 466, 1.1, 'sawtooth', 0.2); } },
 };
 function playSound(name, at) {
   const s = SOUNDS[name] || SOUNDS.none;
