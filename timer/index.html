@@ -184,7 +184,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 
 /* =========================================================
    Einstellungen
@@ -192,8 +192,8 @@ const VERSION = '1.3.0';
 const DEFAULTS = {
   prepare: 5, half1: 360, break: 20, half2: 360, changeover: 180,
   rounds: 10, startRound: 1, countdownN: 3,
-  signals: { countdown: 'beep', start1: 'whistle', end1: 'gong', start2: 'whistle', end2: 'gongend' },
-  volume: 0.9, keepAlive: true, v: 2,
+  signals: { countdown: 'beep', start1: 'whistle', end1: 'synthgong', start2: 'whistle', end2: 'synthgongend' },
+  volume: 0.9, keepAlive: true, v: 3,
 };
 const LIMITS = {
   prepare: [0, 60], half1: [15, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
@@ -206,6 +206,8 @@ function load() {
     const s = JSON.parse(localStorage.getItem(STORE) || '{}');
     // v2: Töne wie im bisherigen Tabata-Timer -> alte Signal-Auswahl zurücksetzen
     if ((s.v || 1) < 2) { delete s.signals; s.v = 2; }
+    // v3: Gongs im Countdown-Klang
+    if (s.v < 3) { if (s.signals) { if (s.signals.end1 === 'gong') s.signals.end1 = 'synthgong'; if (s.signals.end2 === 'gongend') s.signals.end2 = 'synthgongend'; } s.v = 3; }
     return { ...DEFAULTS, ...s, signals: { ...DEFAULTS.signals, ...(s.signals || {}) } };
   } catch (e) { return structuredClone(DEFAULTS); }
 }
@@ -356,13 +358,22 @@ async function loadSamples() {
   }
 }
 loadSamples();
-function sample(t, k, fallback, gain) {
+function sample(t, k, fallback, gain, rate) {
   if (!BUF[k]) { if (fallback) fallback(t); return; } // Datei fehlt -> nachgebauter Ton
   const src = ctx.createBufferSource(); src.buffer = BUF[k]; src._t = t;
+  if (rate) src.playbackRate.value = rate; // tiefer abspielen = tieferer Ton, gleicher Klang
   const g = ctx.createGain(); g.gain.value = gain || 1;
   src.connect(g).connect(master);
-  track(src, t + BUF[k].duration + 0.05);
+  track(src, t + BUF[k].duration / (rate || 1) + 0.05);
 }
+// Gong im gleichen Synthesizer-Klang wie der Countdown: der Countdown-Piep tiefer
+// abgespielt, als Quinte (A3 + E4 bei 220 + 330 Hz) – klingt nach, statt hart zu enden
+function synthGong(t, gain) {
+  const fb = t => { tone(t, 220, 1.6, 'triangle', 0.5); tone(t, 330, 1.6, 'triangle', 0.35); };
+  sample(t, 'piep', fb, 0.9 * (gain || 1), 0.5);
+  if (BUF.piep) sample(t, 'piep', null, 0.55 * (gain || 1), 0.75);
+}
+const GONG_LOW = GONG.map(([f, a, d]) => [f * 0.55, a, d * 1.3]);
 const SOUNDS = {
   none:        { label: 'Kein Ton',                play() {} },
   beep:        { label: 'Countdown-Piep',          play(t) { sample(t, 'piep', tabataBeep); } },
@@ -371,6 +382,10 @@ const SOUNDS = {
   whistle:     { label: 'Pfiff',                   play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.45)); } },
   whistle2:    { label: 'Doppelpfiff',             play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.25), 0.8); sample(t + 0.45, 'pfiff', t => peaWhistle(t, 0.45)); } },
   whistlesyn:  { label: 'Pfiff (nachgebaut)',      play(t) { peaWhistle(t, 0.45); } },
+  synthgong:   { label: 'Gong (passend zum Countdown)', play(t) { synthGong(t); } },
+  synthgongend:{ label: 'Endgong (passend, 3×)',  play(t) { for (const d of [0, 0.45, 0.9]) synthGong(t + d, d ? 0.8 : 1); } },
+  gonglow:     { label: 'Glocke tief',             play(t) { partials(t, GONG_LOW, 0.55); } },
+  gonglowend:  { label: 'Glocke tief (3×)',        play(t) { for (const d of [0, 0.3, 0.6]) partials(t + d, GONG_LOW, 0.5); } },
   gong:        { label: 'Pausengong',              play(t) { partials(t, GONG, 0.55); } },
   gongend:     { label: 'Endgong (3×)',            play(t) { for (const d of [0, 0.26, 0.51]) partials(t + d, GONG, 0.5); } },
   dingdong:    { label: 'Ding-Dong',               play(t) { bell(t, 659, 2.2); bell(t + 0.55, 523, 2.6); } },

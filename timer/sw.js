@@ -1,5 +1,5 @@
 // Speichert die App beim ersten Öffnen auf dem Handy, damit sie danach ohne Internet läuft.
-const CACHE = 'turniertimer-v1.3.0';
+const CACHE = 'turniertimer-v1.4.0';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'pfiff.mp3', 'piep.mp3', 'piep-hoch.mp3'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
