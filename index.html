@@ -482,7 +482,36 @@
   .date-row.is-next
   .date-row.is-next::before{ content:""; }
 
+  /* ---------- NEWS ---------- */
+  .news-strip{ background:var(--cream); padding: 40px 6vw 0; }
+  .news-card{
+    max-width:1100px; margin:0 auto; background:#fff;
+    border:1px solid rgba(21,21,26,0.08); border-left:5px solid var(--gold);
+    border-radius:14px; padding:26px 30px 28px;
+    box-shadow:0 2px 14px rgba(21,21,26,0.06);
+  }
+  .news-kicker{ font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:rgba(21,21,26,0.55); margin-bottom:8px; }
+  .news-title{ font-family:'Fredoka','Badhorse',sans-serif; font-size:26px; font-weight:500; color:var(--ink); line-height:1.2; margin-bottom:12px; }
+  .news-text{ font-size:15px; line-height:1.65; color:rgba(21,21,26,0.8); margin:0 0 8px; max-width:760px; }
+  .news-btn{ display:inline-block; margin-top:10px; font-size:13px; font-weight:700; color:var(--ink); background:var(--gold); border-radius:999px; padding:9px 20px; text-decoration:none; }
+  .news-btn:hover{ background:var(--gold-lt); }
+  @media (max-width:600px){ .news-card{ padding:20px 18px 22px; } .news-title{ font-size:22px; } }
+
   /* ---------- LOCATION ---------- */
+  .loc-cancelled{ position:relative; }
+  .loc-cancelled .loc-card, .loc-cancelled .map-placeholder{ filter:grayscale(0.7); opacity:0.55; }
+  .loc-tape{
+    position:absolute; z-index:5; left:50%; top:50%;
+    transform:translate(-50%,-50%) rotate(-4deg);
+    width:min(92%,560px); text-align:center; pointer-events:none;
+    background:rgba(255,213,79,0.93); color:var(--ink);
+    font-family:'Fredoka','Badhorse',sans-serif; font-size:24px; font-weight:500; line-height:1.3;
+    padding:16px 28px; box-shadow:0 3px 12px rgba(0,0,0,0.25);
+    -webkit-mask:linear-gradient(90deg,transparent 0,#000 6px,#000 calc(100% - 6px),transparent 100%);
+    clip-path:polygon(0 8%,2% 0,4% 8%,6% 0,8% 8%,10% 0,100% 0,100% 100%,0 100%);
+  }
+  @media (max-width:600px){ .loc-tape{ font-size:18px; padding:12px 16px; } }
+
   .location-wrap{
     display:flex;
     flex-direction:column;
@@ -1939,6 +1968,16 @@
         </div>
     </section>
 
+<section class="news-strip" id="news" aria-label="Neuigkeiten">
+  <div class="news-card">
+    <div class="news-kicker">📣 News · Saison 2027</div>
+    <div class="news-title">Barby Beach Days und Saison-Opening fallen 2027 aus</div>
+    <p class="news-text">Leider müssen die Barby Beach Days und damit das Saison-Opening der Sundowner-Serie für 2027 ausfallen, da es in der Location gebrannt hat und die Wiederaufbauarbeiten sich noch hinziehen werden.</p>
+    <p class="news-text">Los geht's trotzdem: am <strong>20. Mai im Montego</strong> mit dem ersten Stop. Danach wie gewohnt alle 2 Wochen donnerstags &ndash; 6 Stops gesamt.</p>
+    <a href="#termine" class="news-btn">Zu den Terminen</a>
+  </div>
+</section>
+
 <section class="section" id="die-idee">
   <div class="section-head">
     <div>
@@ -2703,7 +2742,7 @@
   </div>
 
   <div class="location-wrap">
-    <div class="loc-group">
+    <div class="loc-group loc-cancelled">
       <div class="loc-card">
         <div class="loc-badge">Saison-Opening</div>
         <div class="loc-name">SVP Beachcenter</div>
@@ -2727,11 +2766,12 @@
         <iframe src="https://www.google.com/maps?q=51.9840223,11.8556987&t=h&z=18&output=embed" style="position:absolute; inset:0; width:100%; height:100%; border:0; border-radius:18px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Karte: SVP Beachcenter, Barby"></iframe>
         <div class="map-caption">Pömmelter Str. 44, 39249 Barby</div>
       </div>
+          <div class="loc-tape" role="note">Dieses Jahr leider nicht.<br>Wir sehen uns hoffentlich 2028 dort.</div>
     </div>
 
     <div class="loc-group">
       <div class="loc-card">
-        <div class="loc-badge">Rest der Saison</div>
+        <div class="loc-badge">Saison 2027</div>
         <div class="loc-name">Montego Beachclub</div>
         <div class="loc-address">Heinrich-Heine-Platz 5, 39114 Magdeburg</div>
 
@@ -2745,7 +2785,7 @@
         </div>
         <div class="loc-detail">
           <div class="k">Hinweis</div>
-          <div class="v">Hier läuft der Großteil der Saison: alle zwei Wochen donnerstags, fast schon ein zweites Wohnzimmer.</div>
+          <div class="v">Hier läuft die komplette Saison 2027: alle zwei Wochen donnerstags, fast schon ein zweites Wohnzimmer.</div>
         </div>
       </div>
 
@@ -2916,7 +2956,7 @@
     </div>
 
     <p style="font-size: 12px; color: rgba(21,21,26,0.3); margin-top: 20px; line-height: 1.5;">
-      Saison 2026 wird nach dem letzten Stop archiviert. · Teams- und Spielzahlen werden aus den Matchdaten berechnet.
+      Teams- und Spielzahlen werden aus den Matchdaten berechnet.
     </p>
   </div>
 </section>
@@ -3175,34 +3215,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 
-  // Auto-update Nächster Termin
-  setTimeout(function() {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const eventDates = [
-      new Date('2026-05-15'),
-      new Date('2026-05-28'),
-      new Date('2026-06-11'),
-      new Date('2026-06-25'),
-      new Date('2026-07-09'),
-      new Date('2026-07-23')
-    ];
-
-    const dateRows = document.querySelectorAll('.date-row');
-    let nextFound = false;
-
-    dateRows.forEach((row, idx) => {
-      if (idx < eventDates.length) {
-        row.classList.remove('is-next');
-        if (!nextFound && today <= eventDates[idx]) {
-          row.classList.add('is-next');
-          nextFound = true;
-        }
-      }
-    });
-  }, 100);
-
   // today muss hier deklariert werden, bevor es genutzt wird
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -3284,54 +3296,6 @@ document.addEventListener('DOMContentLoaded', function() {
   window.galThumbName = galThumbName;
   window.galNormalize = galNormalize;
 
-  // Auto-update Spieltage
-  const stop5Date = new Date('2026-07-09');
-  let playedGames = 4;
-  if (today >= stop5Date) {
-    playedGames = 5;
-  }
-  
-  const infoBoxes = document.querySelectorAll('.leaderboard-info');
-  infoBoxes.forEach(box => {
-    const textSpan = box.querySelector('div:nth-child(2)');
-    if (textSpan) {
-      textSpan.textContent = playedGames + ' von 6 Spieltage sind gespielt';
-    }
-  });
-
-  // Navigation Smooth Scroll
-  const navLinks = document.querySelectorAll('.nav-links a');
-  navLinks.forEach(link => {
-    link.addEventListener('click', function(e) {
-      const href = this.getAttribute('href');
-      if (href && href.startsWith('#')) {
-        e.preventDefault();
-        const targetId = href.substring(1);
-        const target = document.getElementById(targetId);
-        if (target) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }
-    });
-  });
-
-  // Leaderboard Wrapper: Höhe an Galerie-Sektion anpassen
-  function matchLeaderboardHeight() {
-    const galCol = document.querySelector('.gal-col');
-    const lbWrapper = document.querySelector('.lb-col .leaderboard-wrapper');
-    const lbSection = document.querySelector('#leaderboard');
-    if (!galCol || !lbWrapper || !lbSection) return;
-    const galHeight = galCol.offsetHeight;
-    const sectionHeight = lbSection.offsetHeight;
-    const wrapperHeight = lbWrapper.offsetHeight;
-    const nonWrapperHeight = sectionHeight - wrapperHeight;
-    const newMaxHeight = Math.max(200, galHeight - nonWrapperHeight);
-    lbWrapper.style.maxHeight = newMaxHeight + 'px';
-  }
-  matchLeaderboardHeight();
-  window.addEventListener('resize', matchLeaderboardHeight);
-
-  // Dynamische Buttons: Anmelden (Zukunft) oder Ergebnisse (Vergangenheit)
   const dynamicBtns = document.querySelectorAll('.dynamic-btn');
   // today wurde bereits weiter oben deklariert
 
@@ -3930,7 +3894,7 @@ function downloadICal() {
     'VERSION:2.0',
     'PRODID:-//Sundowner Beachvolleyball//DE',
     'CALSCALE:GREGORIAN',
-    'X-WR-CALNAME:Sundowner 2026',
+    'X-WR-CALNAME:Sundowner ' + (window.__SEASON_YEAR || '2027'),
     'X-WR-TIMEZONE:Europe/Berlin',
   ];
 
@@ -3956,7 +3920,7 @@ function downloadICal() {
   const a = document.createElement('a');
   const url = URL.createObjectURL(blob);
   a.href = url;
-  a.download = 'sundowner-2026.ics';
+  a.download = 'sundowner-' + (window.__SEASON_YEAR || '2027') + '.ics';
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -3981,7 +3945,21 @@ function downloadICal() {
   var SNAPSHOT_BASE_URL = isLocalDev
     ? "./test-fixtures"
     : "https://xgsamweaevmihwnxuyvi.supabase.co/storage/v1/object/public/snapshots";
-  var CURRENT_SEASON_YEAR = "2026";
+  var CURRENT_SEASON_YEAR = "2027";
+  window.__SEASON_YEAR = CURRENT_SEASON_YEAR;
+  // Test-/Kopie-Eintraege aus dem Manager, die nicht auf die oeffentliche Seite gehoeren.
+  var HIDDEN_TOURNAMENT_IDS = {
+    "741a0793-8ea9-4021-a451-ac7b14676b52": true, // "Montego Stop X" (24.02.2027)
+    "a6ed4dfc-9eab-4a57-a46b-e7cbd310ac56": true  // "Montego Stop 3 (Kopie)", ohne Datum
+  };
+
+  function currentSeasonTournaments(termineSnap) {
+    return (termineSnap.tournaments || [])
+      .filter(function (t) {
+        return t.eventDate && t.eventDate.slice(0, 4) === CURRENT_SEASON_YEAR && !HIDDEN_TOURNAMENT_IDS[t.tournamentId];
+      })
+      .sort(function (a, b) { return a.eventDate < b.eventDate ? -1 : a.eventDate > b.eventDate ? 1 : 0; });
+  }
 
   function fetchJson(name) {
     return fetch(SNAPSHOT_BASE_URL + "/" + name, { cache: "no-store" }).then(function (r) {
@@ -4068,6 +4046,7 @@ function downloadICal() {
     });
     var today = new Date();
     today.setHours(0, 0, 0, 0);
+    var todayIso = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
     var nextTournament = (termineSnap.tournaments || []).find(function (t) {
       var stop = stopsByTournamentId[t.tournamentId];
       var hasResults = Boolean(stop && stop.standings && stop.standings.length);
@@ -4087,6 +4066,8 @@ function downloadICal() {
           '" data-tournify="' +
           escapeHtml(t.registrationUrl) +
           '">Jetzt anmelden</button>'
+        : t.eventDate >= todayIso
+        ? '<button class="results-toggle-btn" disabled style="opacity:0.55; cursor:default;"><span class="btn-text">Anmeldung folgt</span></button>'
         : '<button class="results-toggle-btn"><span class="btn-arrow">↓</span> <span class="btn-text">Ergebnisse</span></button>';
 
       html +=
@@ -4174,6 +4155,13 @@ function downloadICal() {
           '<td class="lb-points">' + row.points + "</td>" +
           "</tr>";
       });
+      if (!rows) {
+        var first = (termineSnap && termineSnap.tournaments && termineSnap.tournaments[0]) || null;
+        rows =
+          '<tr><td colspan="7" style="text-align:center; padding:28px 12px; color:rgba(21,21,26,0.5); font-size:14px; line-height:1.6;">' +
+          "Saison " + CURRENT_SEASON_YEAR + " startet" + (first ? " am " + formatDateTag(first.eventDate) : " bald") +
+          ". Danach steht hier der Tabellenstand nach jedem Stop.</td></tr>";
+      }
       tbody.innerHTML = rows;
     }
     var status = document.getElementById("leaderboard-status");
@@ -4262,14 +4250,17 @@ function downloadICal() {
   document.addEventListener("DOMContentLoaded", function () {
     Promise.all([
       fetchJson("alltime.json"),
-      fetchJson("season-" + CURRENT_SEASON_YEAR + ".json"),
+      // Vor dem ersten Stop gibt es noch keinen Saison-Snapshot -> leere Saison statt Fehler
+      fetchJson("season-" + CURRENT_SEASON_YEAR + ".json").catch(function () {
+        return { year: CURRENT_SEASON_YEAR, leaderboard: [], stops: [] };
+      }),
       fetchJson("termine.json"),
       fetchJson("archiv.json"),
     ])
       .then(function (results) {
         var allTimeSnap = results[0];
         var seasonSnap = results[1];
-        var termineSnap = results[2];
+        var termineSnap = Object.assign({}, results[2], { tournaments: currentSeasonTournaments(results[2]) });
         var archivSnap = results[3];
 
         MATCH_DATA = allTimeSnap.matches || [];
