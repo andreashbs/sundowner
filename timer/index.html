@@ -135,7 +135,7 @@
 
     <div class="card">
       <h2>Ablauf einer Spielrunde</h2>
-      <div class="field"><label>Vorbereitung<small>Countdown vor dem Anpfiff</small></label><div class="stepper" data-key="prepare" data-step="1"></div></div>
+      <div class="field"><label>Vorbereitung<small>Countdown vor dem ersten Anpfiff des Tages</small></label><div class="stepper" data-key="prepare" data-step="1"></div></div>
       <div class="field"><label>1. Halbzeit</label><div class="stepper" data-key="half1" data-step="15"></div></div>
       <div class="field"><label>Pause<small>Seitenwechsel</small></label><div class="stepper" data-key="break" data-step="5"></div></div>
       <div class="field"><label>2. Halbzeit</label><div class="stepper" data-key="half2" data-step="15"></div></div>
@@ -156,7 +156,6 @@
       <div class="field"><label>Ende 1. Halbzeit<small>Beginn der Pause</small></label><div class="sig" data-sig="end1"></div></div>
       <div class="field"><label>Anpfiff 2. Halbzeit</label><div class="sig" data-sig="start2"></div></div>
       <div class="field"><label>Spielende<small>Ende 2. Halbzeit</small></label><div class="sig" data-sig="end2"></div></div>
-      <div class="field"><label>Countdown auch in der Wechselzeit</label><input type="checkbox" id="cdChange"></div>
     </div>
 
     <div class="card">
@@ -184,7 +183,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 /* =========================================================
    Einstellungen
@@ -193,7 +192,7 @@ const DEFAULTS = {
   prepare: 5, half1: 360, break: 20, half2: 360, changeover: 180,
   rounds: 10, startRound: 1, countdownN: 3,
   signals: { countdown: 'beep', start1: 'whistle', end1: 'gong', start2: 'whistle', end2: 'gongend' },
-  cdChange: false, volume: 0.9, keepAlive: true, v: 2,
+  volume: 0.9, keepAlive: true, v: 2,
 };
 const LIMITS = {
   prepare: [0, 60], half1: [15, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
@@ -377,12 +376,13 @@ function buildPlan() {
     t += dur;
   };
   for (let r = 1; r <= N; r++) {
-    add('prepare', 'Gleich geht\'s los', r, S.prepare, null, true);
+    // Vorbereitung nur vor der ersten gespielten Runde; danach zählt die Wechselzeit runter
+    if (r === Math.min(S.startRound, N)) add('prepare', 'Gleich geht\'s los', r, S.prepare, null, true);
     add('half1', '1. Halbzeit', r, S.half1, 'start1', true);
     add('break', 'Pause · Seitenwechsel', r, S.break, 'end1', true);
     add('half2', '2. Halbzeit', r, S.half2, 'start2', true);
     events.push({ t, s: 'end2' });
-    if (r < N) add('changeover', 'Wechselzeit', r, S.changeover, null, S.cdChange);
+    if (r < N) add('changeover', 'Wechselzeit', r, S.changeover, null, true);
   }
   events.sort((a, b) => a.t - b.t);
   plan = { phases, events, total: t };
@@ -615,8 +615,6 @@ document.querySelectorAll('.sig').forEach(el => {
   b.onclick = () => { audio(); playSound(S.signals[key], ctx.currentTime + 0.05); };
   el.append(sel, b);
 });
-$('cdChange').checked = S.cdChange;
-$('cdChange').onchange = e => { S.cdChange = e.target.checked; settingsChanged(); };
 $('vol').value = S.volume;
 $('vol').oninput = e => { S.volume = +e.target.value; if (master) master.gain.value = S.volume; save(); };
 $('keepAlive').checked = S.keepAlive;
@@ -626,7 +624,7 @@ $('btnDefaults').onclick = () => {
   S = structuredClone(DEFAULTS); save();
   document.querySelectorAll('.stepper').forEach(s => s._show());
   document.querySelectorAll('.sig select').forEach(sel => sel.value = S.signals[sel.parentNode.dataset.sig]);
-  $('cdChange').checked = S.cdChange; $('vol').value = S.volume; $('keepAlive').checked = S.keepAlive;
+  $('vol').value = S.volume; $('keepAlive').checked = S.keepAlive;
   if (master) master.gain.value = S.volume;
   setKeepAlive(); reset(); updateSum();
 };
