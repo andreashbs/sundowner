@@ -176,6 +176,7 @@
         <li>„Start“ tippen. Ab dann läuft alles von allein bis zum Ende der letzten Spielrunde.</li>
       </ol>
       <p>Die App braucht kein Internet. Einstellungen bleiben auf dem Handy gespeichert.</p>
+      <p style="opacity:.6;font-size:12px">Pfiff: SpliceSound, Countdown: Pastew (beide freesound.org, frei nutzbar unter CC0).</p>
       <p id="ver" style="opacity:.5;font-size:12px"></p>
     </div>
   </section>
@@ -183,7 +184,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 /* =========================================================
    Einstellungen
@@ -343,18 +344,38 @@ function peaWhistle(t, dur) {
 }
 // Heller Pausengong: Hauptton 2250 Hz, tieferer Ton 1270 Hz klingt am längsten nach
 const GONG = [[2251, 1, 2.4], [1272, 0.3, 3.2], [3356, 0.08, 1.2], [3231, 0.04, 1.0], [4579, 0.22, 0.5], [7350, 0.06, 0.15], [9862, 0.1, 0.12], [11950, 0.1, 0.1]];
+// Echte Aufnahmen (freesound.org, CC0): Pfiff von SpliceSound (#218318, 1,5 Halbtöne tiefer),
+// Countdown von Pastew (#813525). Werden einmal geladen und vom Service Worker offline gespeichert.
+const SAMPLE_FILES = { pfiff: 'pfiff.mp3', piep: 'piep.mp3', piephoch: 'piep-hoch.mp3' };
+const BUF = {};
+async function loadSamples() {
+  let dec;
+  try { dec = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100); } catch (e) { return; }
+  for (const [k, url] of Object.entries(SAMPLE_FILES)) {
+    try { BUF[k] = await dec.decodeAudioData(await (await fetch(url)).arrayBuffer()); } catch (e) {}
+  }
+}
+loadSamples();
+function sample(t, k, fallback, gain) {
+  if (!BUF[k]) { if (fallback) fallback(t); return; } // Datei fehlt -> nachgebauter Ton
+  const src = ctx.createBufferSource(); src.buffer = BUF[k]; src._t = t;
+  const g = ctx.createGain(); g.gain.value = gain || 1;
+  src.connect(g).connect(master);
+  track(src, t + BUF[k].duration + 0.05);
+}
 const SOUNDS = {
-  none:        { label: 'Kein Ton',            play() {} },
-  beep:        { label: 'Piep (wie bisher)',   play(t) { tabataBeep(t); } },
-  beepsoft:    { label: 'Piep weich',          play(t) { tone(t, 1046, 0.18, 'triangle', 0.7); } },
-  whistle:     { label: 'Pfiff (wie bisher)',  play(t) { peaWhistle(t, 0.45); } },
-  whistle2:    { label: 'Doppelpfiff',         play(t) { peaWhistle(t, 0.25); peaWhistle(t + 0.4, 0.45); } },
-  whistlelong: { label: 'Langer Pfiff',        play(t) { peaWhistle(t, 1.3); } },
-  gong:        { label: 'Pausengong (wie bisher)', play(t) { partials(t, GONG, 0.55); } },
-  gongend:     { label: 'Endgong (wie bisher)',    play(t) { for (const d of [0, 0.26, 0.51]) partials(t + d, GONG, 0.5); } },
-  dingdong:    { label: 'Ding-Dong',           play(t) { bell(t, 659, 2.2); bell(t + 0.55, 523, 2.6); } },
-  fivetone:    { label: 'Fünfton',             play(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.14, f, i === 4 ? 0.45 : 0.12, 'square', 0.22)); } },
-  horn:        { label: 'Hupe',                play(t) { tone(t, 233, 1.1, 'sawtooth', 0.35); tone(t, 349, 1.1, 'sawtooth', 0.3); tone(t, 466, 1.1, 'sawtooth', 0.2); } },
+  none:        { label: 'Kein Ton',                play() {} },
+  beep:        { label: 'Countdown-Piep',          play(t) { sample(t, 'piep', tabataBeep); } },
+  beephigh:    { label: 'Countdown-Piep hoch',     play(t) { sample(t, 'piephoch', t => tone(t, 880, 0.5, 'triangle', 0.6)); } },
+  beepshort:   { label: 'Piep kurz (Tabata)',      play(t) { tabataBeep(t); } },
+  whistle:     { label: 'Pfiff',                   play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.45)); } },
+  whistle2:    { label: 'Doppelpfiff',             play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.25), 0.8); sample(t + 0.45, 'pfiff', t => peaWhistle(t, 0.45)); } },
+  whistlesyn:  { label: 'Pfiff (nachgebaut)',      play(t) { peaWhistle(t, 0.45); } },
+  gong:        { label: 'Pausengong',              play(t) { partials(t, GONG, 0.55); } },
+  gongend:     { label: 'Endgong (3×)',            play(t) { for (const d of [0, 0.26, 0.51]) partials(t + d, GONG, 0.5); } },
+  dingdong:    { label: 'Ding-Dong',               play(t) { bell(t, 659, 2.2); bell(t + 0.55, 523, 2.6); } },
+  fivetone:    { label: 'Fünfton',                 play(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.14, f, i === 4 ? 0.45 : 0.12, 'square', 0.22)); } },
+  horn:        { label: 'Hupe',                    play(t) { tone(t, 233, 1.1, 'sawtooth', 0.35); tone(t, 349, 1.1, 'sawtooth', 0.3); tone(t, 466, 1.1, 'sawtooth', 0.2); } },
 };
 function playSound(name, at) {
   const s = SOUNDS[name] || SOUNDS.none;
