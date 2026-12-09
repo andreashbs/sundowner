@@ -186,7 +186,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 
 /* =========================================================
    Einstellungen
@@ -195,7 +195,7 @@ const DEFAULTS = {
   prepare: 5, half1: 360, break: 20, half2: 360, changeover: 180,
   rounds: 10, startRound: 1, countdownN: 3,
   signals: { countdown: 'beep', start1: 'whistle', end1: 'gonglow', start2: 'whistle', end2: 'gonglowend' },
-  volume: 0.9, keepAlive: true, v: 4,
+  volume: 0.9, keepAlive: true, v: 5,
 };
 const LIMITS = {
   prepare: [0, 60], half1: [5, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
@@ -210,6 +210,8 @@ function load() {
     if ((s.v || 1) < 2) { delete s.signals; s.v = 2; }
         // v4: tiefe Glocke statt Gong
     if (s.v < 4) { if (s.signals) { if (['gong', 'synthgong'].includes(s.signals.end1)) s.signals.end1 = 'gonglow'; if (['gongend', 'synthgongend'].includes(s.signals.end2)) s.signals.end2 = 'gonglowend'; } s.v = 4; }
+    // v5: Anpfiff 2. Halbzeit war durchs Probehören in der Liste auf einen Gong gerutscht -> wieder Pfiff
+    if (s.v < 5) { if (s.signals && /gong|bell|ding/.test(s.signals.start2 || '')) s.signals.start2 = 'whistle'; s.v = 5; }
     return { ...DEFAULTS, ...s, signals: { ...DEFAULTS.signals, ...(s.signals || {}) } };
   } catch (e) { return structuredClone(DEFAULTS); }
 }
@@ -360,19 +362,26 @@ async function loadSamples() {
   }
 }
 loadSamples();
-function sample(t, k, fallback, gain, rate) {
+function sample(t, k, fallback, gain, rate, dur) {
   if (!BUF[k]) { if (fallback) fallback(t); return; } // Datei fehlt -> nachgebauter Ton
   const src = ctx.createBufferSource(); src.buffer = BUF[k]; src._t = t;
   if (rate) src.playbackRate.value = rate; // tiefer abspielen = tieferer Ton, gleicher Klang
   const g = ctx.createGain(); g.gain.value = gain || 1;
+  let end = t + BUF[k].duration / (rate || 1) + 0.05;
+  if (dur) { // kürzer machen: nach dur Sekunden schnell ausblenden
+    g.gain.setValueAtTime(gain || 1, t + dur - 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    end = Math.min(end, t + dur + 0.02);
+  }
   src.connect(g).connect(master);
-  track(src, t + BUF[k].duration / (rate || 1) + 0.05);
+  track(src, end);
 }
 const GONG_LOW = GONG.map(([f, a, d]) => [f * 0.55, a, d * 1.3]);
 const SOUNDS = {
   none:        { label: 'Kein Ton',                play() {} },
-  beep:        { label: 'Countdown-Piep',          play(t) { sample(t, 'piep', tabataBeep); } },
-  beephigh:    { label: 'Countdown-Piep hoch',     play(t) { sample(t, 'piephoch', t => tone(t, 880, 0.5, 'triangle', 0.6)); } },
+  beep:        { label: 'Countdown-Piep',          play(t) { sample(t, 'piep', tabataBeep, 1, 1, 0.28); } },
+  beeplong:    { label: 'Countdown-Piep lang',     play(t) { sample(t, 'piep', tabataBeep); } },
+  beephigh:    { label: 'Countdown-Piep hoch',     play(t) { sample(t, 'piephoch', t => tone(t, 880, 0.5, 'triangle', 0.6), 1, 1, 0.35); } },
   beepshort:   { label: 'Piep kurz (Tabata)',      play(t) { tabataBeep(t); } },
   whistle:     { label: 'Pfiff',                   play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.45)); } },
   whistle2:    { label: 'Doppelpfiff',             play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.25), 0.8); sample(t + 0.45, 'pfiff', t => peaWhistle(t, 0.45)); } },
