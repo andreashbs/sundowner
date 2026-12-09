@@ -16,3 +16,6 @@ videos-story/
 
 # Lokale Werkzeug-Konfiguration
 .claude/
+
+# Icons des Turniertimers gehören dazu
+!timer/*.png

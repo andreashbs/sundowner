@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1a3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Turniertimer">
+<meta name="robots" content="noindex">
+<title>Sundowner Turniertimer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root {
+    --cream: #faf6ec; --dusk: #5a3a6b; --gold: #eda83b; --gold-lt: #ffd789;
+    --ink: #15151a; --night: #1b1a3a; --teal: #2bacc4; --sky: #756a9c;
+    --green: #3fbf7f; --red: #e2574c;
+    --phase: var(--sky);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--night); color: var(--cream);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-user-select: none; user-select: none;
+  }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 12px 16px 32px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0 12px; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .02em; }
+  header h1 span { color: var(--gold); }
+  .tabs { display: flex; background: rgba(255,255,255,.08); border-radius: 999px; padding: 3px; }
+  .tabs button { background: none; padding: 6px 14px; border-radius: 999px; font-size: 14px; }
+  .tabs button.on { background: var(--cream); color: var(--night); font-weight: 600; }
+
+  /* ---------- Lauf-Ansicht ---------- */
+  .stage {
+    border-radius: 24px; padding: 18px 16px 20px; text-align: center;
+    background: linear-gradient(160deg, var(--phase), rgba(0,0,0,.25));
+    transition: background .4s;
+  }
+  .round { font-size: 15px; opacity: .9; font-weight: 600; letter-spacing: .03em; }
+  .phase { font-size: clamp(26px, 8vw, 40px); font-weight: 800; margin: 4px 0 0; }
+  .clock {
+    font-size: clamp(88px, 30vw, 170px); font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums; margin: 6px 0 10px; letter-spacing: -.02em;
+  }
+  .bar { height: 10px; border-radius: 99px; background: rgba(0,0,0,.25); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--cream); border-radius: 99px; }
+  .next { margin-top: 12px; font-size: 15px; opacity: .9; min-height: 1.4em; }
+  .stage.blink .clock { animation: blink .5s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+
+  .controls { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 10px; margin-top: 14px; }
+  .controls button {
+    background: rgba(255,255,255,.1); border-radius: 18px; padding: 16px 6px; font-size: 15px; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .controls button b { font-size: 26px; line-height: 1; }
+  .controls .main { background: var(--green); color: var(--ink); font-size: 18px; }
+  .controls .main.pause { background: var(--gold); }
+  .controls button:disabled { opacity: .35; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .row2 button { background: rgba(255,255,255,.06); border-radius: 14px; padding: 12px; font-size: 14px; }
+  .row2 button.armed { background: var(--red); color: #fff; font-weight: 700; }
+  .info { margin-top: 14px; font-size: 14px; opacity: .8; text-align: center; }
+  .warn { margin-top: 12px; background: rgba(226,87,76,.2); border: 1px solid var(--red); border-radius: 12px; padding: 10px 12px; font-size: 14px; display: none; }
+  .warn.show { display: block; }
+
+  /* ---------- Einstellungen ---------- */
+  .card { background: rgba(255,255,255,.06); border-radius: 18px; padding: 6px 14px; margin-bottom: 14px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; opacity: .7; margin: 10px 0 2px; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  .card h2 + .field { border-top: 0; }
+  .field label { flex: 1; }
+  .field small { display: block; opacity: .6; font-size: 12px; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button { width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 20px; font-weight: 700; }
+  .stepper .val { width: 74px; text-align: center; font-family: inherit; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--cream); background: transparent; border: 0; border-radius: 10px; padding: 8px 2px; -webkit-user-select: text; user-select: text; }
+  .stepper .val:focus { outline: 2px solid var(--gold); background: rgba(255,255,255,.08); }
+  select {
+    font: inherit; color: var(--cream); background: rgba(255,255,255,.12); border: 0; border-radius: 10px;
+    padding: 8px 10px; max-width: 160px;
+  }
+  .sig { display: flex; gap: 6px; align-items: center; }
+  .play { width: 38px; height: 38px; border-radius: 12px; background: var(--teal); color: var(--ink); font-size: 16px; }
+  input[type=range] { width: 150px; accent-color: var(--gold); }
+  input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--gold); }
+  .big { width: 100%; padding: 14px; border-radius: 14px; background: var(--teal); color: var(--ink); font-weight: 700; font-size: 16px; margin: 6px 0 12px; }
+  .help { font-size: 14px; opacity: .85; line-height: 1.5; }
+  .help li { margin-bottom: 6px; }
+  .sum { text-align: center; font-size: 14px; opacity: .85; margin: 0 0 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Sundowner <span>Turniertimer</span></h1>
+    <div class="tabs">
+      <button id="tabRun" class="on">Timer</button>
+      <button id="tabSet">Einstellungen</button>
+    </div>
+  </header>
+
+  <!-- ===== Timer ===== -->
+  <section id="viewRun">
+    <div class="stage" id="stage">
+      <div class="round" id="round">Spielrunde 1 von 10</div>
+      <div class="phase" id="phase">Bereit</div>
+      <div class="clock" id="clock">0:05</div>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="next" id="next"></div>
+    </div>
+
+    <div class="controls">
+      <button id="btnBack"><b>⏮</b>Zurück</button>
+      <button id="btnMain" class="main"><b>▶</b>Start</button>
+      <button id="btnSkip"><b>⏭</b>Weiter</button>
+    </div>
+    <div class="row2">
+      <button id="btnTest">🔊 Ton testen</button>
+      <button id="btnReset">↺ Von vorn</button>
+    </div>
+    <div class="warn" id="warn">Der Bildschirm darf nicht ausgehen, sonst verstummen die Signale. Bitte Auto-Sperre am Handy ausschalten oder das Handy entsperrt lassen.</div>
+    <div class="info" id="info"></div>
+  </section>
+
+  <!-- ===== Einstellungen ===== -->
+  <section id="viewSet" hidden>
+    <p class="sum" id="sum"></p>
+
+    <div class="card">
+      <h2>Ablauf einer Spielrunde</h2>
+      <p class="help" style="margin:4px 0 6px;font-size:13px;opacity:.7">Tipp auf eine Zeit, um sie direkt einzugeben, z.&nbsp;B. 6:00 oder 45 (Sekunden).</p>
+      <div class="field"><label>Vorbereitung<small>Countdown vor dem ersten Anpfiff des Tages</small></label><div class="stepper" data-key="prepare" data-step="1"></div></div>
+      <div class="field"><label>1. Halbzeit</label><div class="stepper" data-key="half1" data-step="15"></div></div>
+      <div class="field"><label>Pause<small>Seitenwechsel</small></label><div class="stepper" data-key="break" data-step="5"></div></div>
+      <div class="field"><label>2. Halbzeit</label><div class="stepper" data-key="half2" data-step="15"></div></div>
+      <div class="field"><label>Wechselzeit<small>Teams gehen runter, nächste Teams kommen</small></label><div class="stepper" data-key="changeover" data-step="15"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Turniertag</h2>
+      <div class="field"><label>Anzahl Spielrunden<small>ohne Finale und Spiel um Platz 3</small></label><div class="stepper" data-key="rounds" data-step="1" data-unit="count"></div></div>
+      <div class="field"><label>Starten bei Spielrunde<small>z.&nbsp;B. nach einer Unterbrechung</small></label><div class="stepper" data-key="startRound" data-step="1" data-unit="count"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Signale</h2>
+      <div class="field"><label>Countdown-Piepen<small>in den letzten Sekunden jeder Phase</small></label><div class="sig" data-sig="countdown"></div></div>
+      <div class="field"><label>Anzahl Countdown-Pieper</label><div class="stepper" data-key="countdownN" data-step="1" data-unit="count"></div></div>
+      <div class="field"><label>Anpfiff 1. Halbzeit</label><div class="sig" data-sig="start1"></div></div>
+      <div class="field"><label>Ende 1. Halbzeit<small>Beginn der Pause</small></label><div class="sig" data-sig="end1"></div></div>
+      <div class="field"><label>Anpfiff 2. Halbzeit</label><div class="sig" data-sig="start2"></div></div>
+      <div class="field"><label>Spielende<small>Ende 2. Halbzeit</small></label><div class="sig" data-sig="end2"></div></div>
+    </div>
+
+    <div class="card">
+      <h2>Ton</h2>
+      <div class="field"><label>Lautstärke</label><input type="range" id="vol" min="0.1" max="1" step="0.05"></div>
+      <div class="field"><label>Lautsprecher wachhalten<small>spielt ein unhörbares Signal, damit die Bluetooth-Box nicht einschläft und den Anfang eines Signals verschluckt</small></label><input type="checkbox" id="keepAlive"></div>
+    </div>
+
+    <button class="big" id="btnDefaults">Standardwerte wiederherstellen</button>
+
+    <div class="card help">
+      <h2>So geht's am Turniertag</h2>
+      <ol>
+        <li>Handy per Bluetooth mit der Box verbinden (wie beim Musikhören).</li>
+        <li>Diese App öffnen, auf „Ton testen“ tippen und die Lautstärke an Handy und Box einstellen.</li>
+        <li>Auto-Sperre ausschalten bzw. Handy entsperrt lassen. Die App versucht, den Bildschirm selbst wach zu halten.</li>
+        <li>Beim iPhone sicherheitshalber den Stummschalter ausschalten.</li>
+        <li>„Start“ tippen. Ab dann läuft alles von allein bis zum Ende der letzten Spielrunde.</li>
+      </ol>
+      <p>Die App braucht kein Internet. Einstellungen bleiben auf dem Handy gespeichert.</p>
+      <p style="opacity:.6;font-size:12px">Pfiff: SpliceSound, Countdown: Pastew (beide freesound.org, frei nutzbar unter CC0).</p>
+      <p id="ver" style="opacity:.5;font-size:12px"></p>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+const VERSION = '1.6.0';
+
+/* =========================================================
+   Einstellungen
+   ========================================================= */
+const DEFAULTS = {
+  prepare: 5, half1: 360, break: 20, half2: 360, changeover: 180,
+  rounds: 10, startRound: 1, countdownN: 3,
+  signals: { countdown: 'beep', start1: 'whistle', end1: 'gonglow', start2: 'whistle', end2: 'gonglowend' },
+  volume: 0.9, keepAlive: true, v: 5,
+};
+const LIMITS = {
+  prepare: [0, 60], half1: [5, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
+  rounds: [1, 40], startRound: [1, 40], countdownN: [0, 5],
+};
+const STORE = 'sundowner-turniertimer-v1';
+let S = load();
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || '{}');
+    // v2: Töne wie im bisherigen Tabata-Timer -> alte Signal-Auswahl zurücksetzen
+    if ((s.v || 1) < 2) { delete s.signals; s.v = 2; }
+        // v4: tiefe Glocke statt Gong
+    if (s.v < 4) { if (s.signals) { if (['gong', 'synthgong'].includes(s.signals.end1)) s.signals.end1 = 'gonglow'; if (['gongend', 'synthgongend'].includes(s.signals.end2)) s.signals.end2 = 'gonglowend'; } s.v = 4; }
+    // v5: Anpfiff 2. Halbzeit war durchs Probehören in der Liste auf einen Gong gerutscht -> wieder Pfiff
+    if (s.v < 5) { if (s.signals && /gong|bell|ding/.test(s.signals.start2 || '')) s.signals.start2 = 'whistle'; s.v = 5; }
+    return { ...DEFAULTS, ...s, signals: { ...DEFAULTS.signals, ...(s.signals || {}) } };
+  } catch (e) { return structuredClone(DEFAULTS); }
+}
+function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
+
+/* =========================================================
+   Klänge (alle im Browser erzeugt, keine Dateien nötig)
+   ========================================================= */
+let ctx = null, master = null, keepNode = null;
+const live = new Set(); // geplante Klang-Knoten, damit Pause/Sprung sie stoppen kann
+
+function audio() {
+  if (!ctx) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 12;
+    comp.attack.value = 0.002; comp.release.value = 0.15;
+    master = ctx.createGain();
+    master.gain.value = S.volume;
+    master.connect(comp).connect(ctx.destination);
+  }
+  if (ctx.state !== 'running') ctx.resume();
+  setKeepAlive();
+  return ctx;
+}
+function setKeepAlive() {
+  if (!ctx) return;
+  if (S.keepAlive && !keepNode) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 40; g.gain.value = 0.0015; // praktisch unhörbar, aber kein "digitales Nichts"
+    o.connect(g).connect(ctx.destination); o.start();
+    keepNode = o;
+  } else if (!S.keepAlive && keepNode) {
+    keepNode.stop(); keepNode = null;
+  }
+}
+function track(node, end) {
+  live.add(node);
+  node.onended = () => live.delete(node);
+  node.start(node._t); node.stop(end);
+}
+function stopAll() {
+  for (const n of live) { try { n.onended = null; n.stop(); } catch (e) {} }
+  live.clear();
+}
+function env(t, peak, a, d, out) {
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+  g.connect(out || master);
+  return g;
+}
+function tone(t, freq, dur, type, peak) {
+  const o = ctx.createOscillator();
+  o.type = type || 'sine'; o.frequency.value = freq; o._t = t;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak || 0.5, t + 0.006);
+  g.gain.setValueAtTime(peak || 0.5, t + dur - 0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master);
+  track(o, t + dur + 0.02);
+}
+let noiseBuf = null;
+function noise() {
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+function bell(t, f, dur, peak) {
+  // Glocken-/Gongklang aus mehreren, unterschiedlich schnell abklingenden Teiltönen
+  const parts = [[1, 1, 1], [2, 0.45, 0.7], [3, 0.25, 0.5], [4.2, 0.15, 0.35], [5.4, 0.08, 0.25]];
+  for (const [r, a, dd] of parts) {
+    const o = ctx.createOscillator(); o.frequency.value = f * r; o._t = t;
+    o.connect(env(t, (peak || 0.5) * a, 0.004, dur * dd));
+    track(o, t + dur * dd + 0.05);
+  }
+}
+// Klänge nach Andreas' bisherigem Tabata-Timer nachgebaut (ausgemessen am 09.12.2026)
+function partials(t, list, peak) {
+  // list: [Frequenz, Lautstärke 0..1, Abklingzeit in s]
+  for (const [f, a, d] of list) {
+    const o = ctx.createOscillator(); o.frequency.value = f; o._t = t;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak * a, t + 0.003);
+    g.gain.setTargetAtTime(0.0001, t + 0.003, d / 4.6); // nach d Sekunden ~40 dB leiser
+    o.connect(g).connect(master);
+    track(o, t + d + 0.1);
+  }
+}
+function tabataBeep(t) {
+  // kurzer, obertonreicher Piep (~525 Hz Grundton, kräftige Obertöne bei 1040/1580/2620 Hz), 0,14 s
+  const list = [[524, 0.55], [1041, 1], [1581, 0.9], [2620, 0.6], [3151, 0.4]];
+  for (const [f, a] of list) {
+    const o = ctx.createOscillator(); o.frequency.value = f; o._t = t;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12 * a, t + 0.004);
+    g.gain.setValueAtTime(0.12 * a, t + 0.11);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    o.connect(g).connect(master);
+    track(o, t + 0.17);
+  }
+}
+function peaWhistle(t, dur) {
+  // Trillerpfeife: steigt in 40 ms von ~2400 auf ~2880 Hz, dann Kugel-Rasseln (~22 Hz) + Luftrauschen
+  const f0 = 2880;
+  const o = ctx.createOscillator(); o.type = 'sine'; o._t = t;
+  o.frequency.setValueAtTime(2350, t);
+  o.frequency.exponentialRampToValueAtTime(f0, t + 0.045);
+  const lfo = ctx.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 22; lfo._t = t;
+  const lg = ctx.createGain(); lg.gain.value = 70;
+  lfo.connect(lg).connect(o.frequency);
+  const am = ctx.createGain(); am.gain.value = 0.85;
+  const amd = ctx.createGain(); amd.gain.value = 0.15; lfo.connect(amd).connect(am.gain);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.7, t + 0.012);
+  g.gain.setValueAtTime(0.62, t + dur - 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(am).connect(g).connect(master);
+  const o2 = ctx.createOscillator(); o2._t = t; o2.frequency.value = f0 * 2; // leiser Oberton
+  const g2 = ctx.createGain(); g2.gain.value = 0.06; o2.connect(g2).connect(g);
+  const n = ctx.createBufferSource(); n.buffer = noise(); n._t = t;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f0; bp.Q.value = 5;
+  const ng = ctx.createGain(); ng.gain.value = 0.5;
+  n.connect(bp).connect(ng).connect(g);
+  const end = t + dur + 0.02;
+  track(o, end); track(lfo, end); track(o2, end); track(n, end);
+}
+// Heller Pausengong: Hauptton 2250 Hz, tieferer Ton 1270 Hz klingt am längsten nach
+const GONG = [[2251, 1, 2.4], [1272, 0.3, 3.2], [3356, 0.08, 1.2], [3231, 0.04, 1.0], [4579, 0.22, 0.5], [7350, 0.06, 0.15], [9862, 0.1, 0.12], [11950, 0.1, 0.1]];
+// Echte Aufnahmen (freesound.org, CC0): Pfiff von SpliceSound (#218318, 1,5 Halbtöne tiefer),
+// Countdown von Pastew (#813525). Werden einmal geladen und vom Service Worker offline gespeichert.
+const SAMPLE_FILES = { pfiff: 'pfiff.mp3', piep: 'piep.mp3', piephoch: 'piep-hoch.mp3' };
+const BUF = {};
+async function loadSamples() {
+  let dec;
+  try { dec = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100); } catch (e) { return; }
+  for (const [k, url] of Object.entries(SAMPLE_FILES)) {
+    try { BUF[k] = await dec.decodeAudioData(await (await fetch(url)).arrayBuffer()); } catch (e) {}
+  }
+}
+loadSamples();
+function sample(t, k, fallback, gain, rate, dur) {
+  if (!BUF[k]) { if (fallback) fallback(t); return; } // Datei fehlt -> nachgebauter Ton
+  const src = ctx.createBufferSource(); src.buffer = BUF[k]; src._t = t;
+  if (rate) src.playbackRate.value = rate; // tiefer abspielen = tieferer Ton, gleicher Klang
+  const g = ctx.createGain(); g.gain.value = gain || 1;
+  let end = t + BUF[k].duration / (rate || 1) + 0.05;
+  if (dur) { // kürzer machen: nach dur Sekunden schnell ausblenden
+    g.gain.setValueAtTime(gain || 1, t + dur - 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    end = Math.min(end, t + dur + 0.02);
+  }
+  src.connect(g).connect(master);
+  track(src, end);
+}
+const GONG_LOW = GONG.map(([f, a, d]) => [f * 0.55, a, d * 1.3]);
+const SOUNDS = {
+  none:        { label: 'Kein Ton',                play() {} },
+  beep:        { label: 'Countdown-Piep',          play(t) { sample(t, 'piep', tabataBeep, 1, 1, 0.28); } },
+  beeplong:    { label: 'Countdown-Piep lang',     play(t) { sample(t, 'piep', tabataBeep); } },
+  beephigh:    { label: 'Countdown-Piep hoch',     play(t) { sample(t, 'piephoch', t => tone(t, 880, 0.5, 'triangle', 0.6), 1, 1, 0.35); } },
+  beepshort:   { label: 'Piep kurz (Tabata)',      play(t) { tabataBeep(t); } },
+  whistle:     { label: 'Pfiff',                   play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.45)); } },
+  whistle2:    { label: 'Doppelpfiff',             play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.25), 0.8); sample(t + 0.45, 'pfiff', t => peaWhistle(t, 0.45)); } },
+  whistlesyn:  { label: 'Pfiff (nachgebaut)',      play(t) { peaWhistle(t, 0.45); } },
+  gonglow:     { label: 'Glocke tief',             play(t) { partials(t, GONG_LOW, 0.55); } },
+  gonglowend:  { label: 'Glocke tief (3×)',        play(t) { for (const d of [0, 0.3, 0.6]) partials(t + d, GONG_LOW, 0.5); } },
+  gong:        { label: 'Pausengong',              play(t) { partials(t, GONG, 0.55); } },
+  gongend:     { label: 'Endgong (3×)',            play(t) { for (const d of [0, 0.26, 0.51]) partials(t + d, GONG, 0.5); } },
+  dingdong:    { label: 'Ding-Dong',               play(t) { bell(t, 659, 2.2); bell(t + 0.55, 523, 2.6); } },
+  fivetone:    { label: 'Fünfton',                 play(t) { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.14, f, i === 4 ? 0.45 : 0.12, 'square', 0.22)); } },
+  horn:        { label: 'Hupe',                    play(t) { tone(t, 233, 1.1, 'sawtooth', 0.35); tone(t, 349, 1.1, 'sawtooth', 0.3); tone(t, 466, 1.1, 'sawtooth', 0.2); } },
+};
+function playSound(name, at) {
+  const s = SOUNDS[name] || SOUNDS.none;
+  s.play(Math.max(at, ctx.currentTime + 0.01));
+}
+
+/* =========================================================
+   Ablaufplan: alle Phasen und Signale mit genauen Zeitpunkten
+   ========================================================= */
+let plan = null;
+function buildPlan() {
+  const N = S.rounds, phases = [], events = [];
+  let t = 0;
+  const add = (key, label, round, dur, startSig, countdown) => {
+    if (dur <= 0) return;
+    phases.push({ key, label, round, start: t, dur });
+    if (startSig) events.push({ t, s: startSig });
+    if (countdown) for (let k = Math.min(S.countdownN, Math.floor(dur)); k >= 1; k--) events.push({ t: t + dur - k, s: 'countdown' });
+    t += dur;
+  };
+  for (let r = 1; r <= N; r++) {
+    // Vorbereitung nur vor der ersten gespielten Runde; danach zählt die Wechselzeit runter
+    if (r === Math.min(S.startRound, N)) add('prepare', 'Gleich geht\'s los', r, S.prepare, null, true);
+    add('half1', '1. Halbzeit', r, S.half1, 'start1', true);
+    add('break', 'Pause · Seitenwechsel', r, S.break, 'end1', true);
+    add('half2', '2. Halbzeit', r, S.half2, 'start2', true);
+    events.push({ t, s: 'end2' });
+    if (r < N) add('changeover', 'Wechselzeit', r, S.changeover, null, true);
+  }
+  events.sort((a, b) => a.t - b.t);
+  plan = { phases, events, total: t };
+}
+function roundStart(r) {
+  const p = plan.phases.find(p => p.round === r);
+  return p ? p.start : 0;
+}
+
+/* =========================================================
+   Uhr: läuft auf der Audio-Uhr, damit Signale sekundengenau kommen
+   ========================================================= */
+let running = false, finished = false, ctxStart = 0, pausedAt = 0, nextEv = 0;
+const LOOKAHEAD = 0.6;
+
+function now() { return running ? ctx.currentTime - ctxStart : pausedAt; }
+function firstEventFrom(t) { const i = plan.events.findIndex(e => e.t >= t - 0.001); return i < 0 ? plan.events.length : i; }
+function phaseAt(t) {
+  const ph = plan.phases;
+  for (let i = ph.length - 1; i >= 0; i--) if (t >= ph[i].start - 1e-6) return i;
+  return 0;
+}
+
+function start() {
+  audio();
+  if (finished) { finished = false; pausedAt = roundStart(S.startRound); nextEv = firstEventFrom(pausedAt); }
+  ctxStart = ctx.currentTime - pausedAt;
+  running = true;
+  wake(true);
+  tick();
+}
+function pause() {
+  pausedAt = now();
+  running = false;
+  stopAll();
+  nextEv = plan.events.findIndex(e => e.t > pausedAt + 0.001);
+  if (nextEv < 0) nextEv = plan.events.length;
+  render();
+}
+function jump(t) {
+  t = Math.max(0, Math.min(t, plan.total));
+  stopAll();
+  finished = false;
+  nextEv = firstEventFrom(t);
+  if (running) ctxStart = ctx.currentTime - t; else pausedAt = t;
+  tick();
+}
+function skip() {
+  const i = phaseAt(now());
+  if (i + 1 < plan.phases.length) jump(plan.phases[i + 1].start);
+}
+function back() {
+  const t = now(), i = phaseAt(t), p = plan.phases[i];
+  if (t - p.start > 2 || i === 0) jump(p.start); else jump(plan.phases[i - 1].start);
+}
+function reset() {
+  if (running) { running = false; stopAll(); }
+  finished = false;
+  buildPlan();
+  pausedAt = roundStart(Math.min(S.startRound, S.rounds));
+  nextEv = firstEventFrom(pausedAt);
+  wake(false);
+  render();
+}
+
+function tick() {
+  if (running) {
+    const t = now();
+    while (nextEv < plan.events.length && plan.events[nextEv].t <= t + LOOKAHEAD) {
+      const e = plan.events[nextEv++];
+      if (e.t >= t - 0.25) playSound(S.signals[e.s], ctxStart + e.t);
+    }
+    if (t >= plan.total) {
+      running = false; finished = true; pausedAt = plan.total;
+      // Endsignal ausklingen lassen, Bildschirm danach freigeben
+      setTimeout(() => wake(false), 5000);
+    }
+  }
+  render();
+}
+setInterval(tick, 50);
+
+/* =========================================================
+   Anzeige
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const COLORS = { prepare: '#eda83b', half1: '#2bacc4', break: '#5a3a6b', half2: '#2bacc4', changeover: '#756a9c' };
+function fmt(sec) {
+  sec = Math.max(0, Math.ceil(sec - 1e-6));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+function fmtLong(sec) {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  return h ? `${h} Std. ${m} Min.` : `${m} Min.`;
+}
+let lastKey = '';
+function render() {
+  const t = now();
+  const stage = $('stage');
+  if (finished) {
+    stage.style.setProperty('--phase', '#3fbf7f');
+    $('round').textContent = `${S.rounds} Spielrunden geschafft`;
+    $('phase').textContent = 'Fertig';
+    $('clock').textContent = '0:00';
+    $('bar').style.width = '100%';
+    $('next').textContent = 'Jetzt: Finale und Spiel um Platz 3 (ohne Timer)';
+    stage.classList.remove('blink');
+  } else {
+    const i = phaseAt(t), p = plan.phases[i];
+    const left = p.start + p.dur - t;
+    stage.style.setProperty('--phase', COLORS[p.key]);
+    $('round').textContent = `Spielrunde ${p.round} von ${S.rounds}`;
+    $('phase').textContent = (!running && t === p.start && i === phaseAt(roundStart(S.startRound)) && p.key === 'prepare') ? 'Bereit' : p.label;
+    $('clock').textContent = fmt(left);
+    $('bar').style.width = Math.min(100, (t - p.start) / p.dur * 100) + '%';
+    const n = plan.phases[i + 1];
+    $('next').textContent = n ? `Danach: ${n.label}${n.round !== p.round ? ` (Spielrunde ${n.round})` : ''} · ${fmt(n.dur)}` : 'Danach: Spielende, Finalspiele';
+    stage.classList.toggle('blink', !running && t > 0);
+  }
+  const mb = $('btnMain');
+  const key = running + '|' + finished;
+  if (key !== lastKey) {
+    lastKey = key;
+    mb.classList.toggle('pause', running);
+    mb.innerHTML = running ? '<b>⏸</b>Pause' : (finished ? '<b>↺</b>Neu starten' : (t > roundStart(S.startRound) ? '<b>▶</b>Weiter' : '<b>▶</b>Start'));
+  }
+  const rest = plan.total - t;
+  $('info').textContent = finished ? '' : `Noch ${fmtLong(rest)} bis zum Ende der letzten Spielrunde · voraussichtlich ${new Date(Date.now() + rest * 1000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+}
+
+/* =========================================================
+   Bildschirm wach halten
+   ========================================================= */
+let lock = null, wantLock = false;
+async function wake(on) {
+  wantLock = on;
+  try {
+    if (on && !lock && 'wakeLock' in navigator) {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    } else if (!on && lock) { await lock.release(); lock = null; }
+  } catch (e) {}
+  $('warn').classList.toggle('show', on && !('wakeLock' in navigator));
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if (ctx && ctx.state !== 'running') ctx.resume();
+    if (wantLock) wake(true);
+  }
+});
+
+/* =========================================================
+   Bedienung
+   ========================================================= */
+$('btnMain').onclick = () => { if (running) pause(); else start(); };
+$('btnSkip').onclick = () => skip();
+$('btnBack').onclick = () => back();
+$('btnTest').onclick = () => { audio(); playSound(S.signals.start1, ctx.currentTime + 0.05); };
+let armTimer = null;
+$('btnReset').onclick = () => {
+  const b = $('btnReset');
+  if (!b.classList.contains('armed') && (running || now() > roundStart(S.startRound))) {
+    b.classList.add('armed'); b.textContent = 'Wirklich? Nochmal tippen';
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = '↺ Von vorn'; }, 3000);
+    return;
+  }
+  b.classList.remove('armed'); b.textContent = '↺ Von vorn';
+  reset();
+};
+function showTab(set) {
+  $('viewRun').hidden = set; $('viewSet').hidden = !set;
+  $('tabRun').classList.toggle('on', !set); $('tabSet').classList.toggle('on', set);
+}
+$('tabRun').onclick = () => showTab(false);
+$('tabSet').onclick = () => showTab(true);
+
+// Einstellungs-Elemente aufbauen
+function settingsChanged() {
+  save();
+  if (!running) {
+    // Plan neu berechnen; Position springt auf den Anfang der aktuellen Spielrunde
+    const keepRound = plan ? plan.phases[phaseAt(now())]?.round : S.startRound;
+    const wasStart = !plan || now() === roundStart(S.startRound);
+    buildPlan();
+    pausedAt = wasStart ? roundStart(Math.min(S.startRound, S.rounds)) : roundStart(Math.min(keepRound || 1, S.rounds));
+    nextEv = firstEventFrom(pausedAt);
+    finished = false;
+  }
+  updateSum(); render();
+}
+function updateSum() {
+  const one = S.prepare + S.half1 + S.break + S.half2;
+  $('sum').textContent = `Eine Spielrunde: ${fmt(one)} + ${fmt(S.changeover)} Wechsel · ${S.rounds} Runden ≈ ${fmtLong(plan.total)}`;
+}
+// Zeit-Stufen: unter 1 Minute sekundengenau, darüber in 5- bzw. 15-Sekunden-Schritten.
+// Gedrückt halten zählt schneller. Auf die Zahl tippen = Zeit direkt eintippen.
+function tierStep(v, dir) {
+  const x = dir > 0 ? v : v - 1;
+  return x < 60 ? 1 : x < 300 ? 5 : 15;
+}
+function parseTime(str) {
+  str = String(str).trim().replace(',', ':').replace('.', ':');
+  if (!str) return NaN;
+  if (str.includes(':')) { const [m, sec] = str.split(':'); return (+m || 0) * 60 + (+sec || 0); }
+  return +str; // nur eine Zahl = Sekunden
+}
+document.querySelectorAll('.stepper').forEach(el => {
+  const key = el.dataset.key, count = el.dataset.unit === 'count';
+  const [lo, hi] = LIMITS[key];
+  el.innerHTML = '<button aria-label="weniger">−</button><input class="val" inputmode="' + (count ? 'numeric' : 'text') + '" enterkeyhint="done"><button aria-label="mehr">+</button>';
+  const inp = el.querySelector('input');
+  const show = () => { if (document.activeElement !== inp) inp.value = count ? S[key] : fmt(S[key]); };
+  const setVal = v => {
+    if (running || !isFinite(v)) { show(); return; }
+    S[key] = Math.max(lo, Math.min(hi, Math.round(v)));
+    if ((key === 'rounds' || key === 'startRound') && S.startRound > S.rounds) S.startRound = S.rounds;
+    document.querySelectorAll('.stepper').forEach(s => s._show && s._show());
+    settingsChanged();
+  };
+  const change = (dir, fast) => {
+    if (count) return setVal(S[key] + dir);
+    const st = tierStep(S[key], dir) * (fast ? 5 : 1);
+    let v = S[key] + dir * st;
+    if (st > 1) v = dir > 0 ? Math.floor(v / st) * st : Math.ceil(v / st) * st; // auf runde Werte
+    setVal(v);
+  };
+  for (const [btn, dir] of [[el.children[0], -1], [el.children[2], 1]]) {
+    let hold = null, rep = null, n = 0;
+    const stop = () => { clearTimeout(hold); clearInterval(rep); };
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault(); n = 0; change(dir, false);
+      hold = setTimeout(() => rep = setInterval(() => change(dir, ++n > 15), 110), 450);
+    });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop);
+  }
+  inp.addEventListener('focus', () => { if (running) inp.blur(); else inp.select(); });
+  inp.addEventListener('change', () => { setVal(count ? parseInt(inp.value, 10) : parseTime(inp.value)); inp.blur(); show(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+  inp.addEventListener('blur', show);
+  el._show = show; show();
+});
+document.querySelectorAll('.sig').forEach(el => {
+  const key = el.dataset.sig;
+  const sel = document.createElement('select');
+  for (const [k, s] of Object.entries(SOUNDS)) sel.add(new Option(s.label, k));
+  sel.value = S.signals[key];
+  sel.onchange = () => { S.signals[key] = sel.value; save(); audio(); playSound(sel.value, ctx.currentTime + 0.05); };
+  const b = document.createElement('button'); b.className = 'play'; b.textContent = '▶'; b.setAttribute('aria-label', 'anhören');
+  b.onclick = () => { audio(); playSound(S.signals[key], ctx.currentTime + 0.05); };
+  el.append(sel, b);
+});
+$('vol').value = S.volume;
+$('vol').oninput = e => { S.volume = +e.target.value; if (master) master.gain.value = S.volume; save(); };
+$('keepAlive').checked = S.keepAlive;
+$('keepAlive').onchange = e => { S.keepAlive = e.target.checked; save(); setKeepAlive(); };
+$('btnDefaults').onclick = () => {
+  if (running) return;
+  S = structuredClone(DEFAULTS); save();
+  document.querySelectorAll('.stepper').forEach(s => s._show());
+  document.querySelectorAll('.sig select').forEach(sel => sel.value = S.signals[sel.parentNode.dataset.sig]);
+  $('vol').value = S.volume; $('keepAlive').checked = S.keepAlive;
+  if (master) master.gain.value = S.volume;
+  setKeepAlive(); reset(); updateSum();
+};
+$('ver').textContent = 'Version ' + VERSION;
+
+buildPlan();
+pausedAt = roundStart(Math.min(S.startRound, S.rounds));
+nextEv = firstEventFrom(pausedAt);
+updateSum();
+render();
+
+// Offline-Fähigkeit
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
