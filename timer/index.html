@@ -80,7 +80,8 @@
   .field small { display: block; opacity: .6; font-size: 12px; }
   .stepper { display: flex; align-items: center; gap: 6px; }
   .stepper button { width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 20px; font-weight: 700; }
-  .stepper output { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; }
+  .stepper .val { width: 74px; text-align: center; font-family: inherit; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--cream); background: transparent; border: 0; border-radius: 10px; padding: 8px 2px; -webkit-user-select: text; user-select: text; }
+  .stepper .val:focus { outline: 2px solid var(--gold); background: rgba(255,255,255,.08); }
   select {
     font: inherit; color: var(--cream); background: rgba(255,255,255,.12); border: 0; border-radius: 10px;
     padding: 8px 10px; max-width: 160px;
@@ -135,6 +136,7 @@
 
     <div class="card">
       <h2>Ablauf einer Spielrunde</h2>
+      <p class="help" style="margin:4px 0 6px;font-size:13px;opacity:.7">Tipp auf eine Zeit, um sie direkt einzugeben, z.&nbsp;B. 6:00 oder 45 (Sekunden).</p>
       <div class="field"><label>Vorbereitung<small>Countdown vor dem ersten Anpfiff des Tages</small></label><div class="stepper" data-key="prepare" data-step="1"></div></div>
       <div class="field"><label>1. Halbzeit</label><div class="stepper" data-key="half1" data-step="15"></div></div>
       <div class="field"><label>Pause<small>Seitenwechsel</small></label><div class="stepper" data-key="break" data-step="5"></div></div>
@@ -184,7 +186,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 
 /* =========================================================
    Einstellungen
@@ -192,11 +194,11 @@ const VERSION = '1.4.0';
 const DEFAULTS = {
   prepare: 5, half1: 360, break: 20, half2: 360, changeover: 180,
   rounds: 10, startRound: 1, countdownN: 3,
-  signals: { countdown: 'beep', start1: 'whistle', end1: 'synthgong', start2: 'whistle', end2: 'synthgongend' },
-  volume: 0.9, keepAlive: true, v: 3,
+  signals: { countdown: 'beep', start1: 'whistle', end1: 'gonglow', start2: 'whistle', end2: 'gonglowend' },
+  volume: 0.9, keepAlive: true, v: 4,
 };
 const LIMITS = {
-  prepare: [0, 60], half1: [15, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
+  prepare: [0, 60], half1: [5, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
   rounds: [1, 40], startRound: [1, 40], countdownN: [0, 5],
 };
 const STORE = 'sundowner-turniertimer-v1';
@@ -206,8 +208,8 @@ function load() {
     const s = JSON.parse(localStorage.getItem(STORE) || '{}');
     // v2: Töne wie im bisherigen Tabata-Timer -> alte Signal-Auswahl zurücksetzen
     if ((s.v || 1) < 2) { delete s.signals; s.v = 2; }
-    // v3: Gongs im Countdown-Klang
-    if (s.v < 3) { if (s.signals) { if (s.signals.end1 === 'gong') s.signals.end1 = 'synthgong'; if (s.signals.end2 === 'gongend') s.signals.end2 = 'synthgongend'; } s.v = 3; }
+        // v4: tiefe Glocke statt Gong
+    if (s.v < 4) { if (s.signals) { if (['gong', 'synthgong'].includes(s.signals.end1)) s.signals.end1 = 'gonglow'; if (['gongend', 'synthgongend'].includes(s.signals.end2)) s.signals.end2 = 'gonglowend'; } s.v = 4; }
     return { ...DEFAULTS, ...s, signals: { ...DEFAULTS.signals, ...(s.signals || {}) } };
   } catch (e) { return structuredClone(DEFAULTS); }
 }
@@ -366,13 +368,6 @@ function sample(t, k, fallback, gain, rate) {
   src.connect(g).connect(master);
   track(src, t + BUF[k].duration / (rate || 1) + 0.05);
 }
-// Gong im gleichen Synthesizer-Klang wie der Countdown: der Countdown-Piep tiefer
-// abgespielt, als Quinte (A3 + E4 bei 220 + 330 Hz) – klingt nach, statt hart zu enden
-function synthGong(t, gain) {
-  const fb = t => { tone(t, 220, 1.6, 'triangle', 0.5); tone(t, 330, 1.6, 'triangle', 0.35); };
-  sample(t, 'piep', fb, 0.9 * (gain || 1), 0.5);
-  if (BUF.piep) sample(t, 'piep', null, 0.55 * (gain || 1), 0.75);
-}
 const GONG_LOW = GONG.map(([f, a, d]) => [f * 0.55, a, d * 1.3]);
 const SOUNDS = {
   none:        { label: 'Kein Ton',                play() {} },
@@ -382,8 +377,6 @@ const SOUNDS = {
   whistle:     { label: 'Pfiff',                   play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.45)); } },
   whistle2:    { label: 'Doppelpfiff',             play(t) { sample(t, 'pfiff', t => peaWhistle(t, 0.25), 0.8); sample(t + 0.45, 'pfiff', t => peaWhistle(t, 0.45)); } },
   whistlesyn:  { label: 'Pfiff (nachgebaut)',      play(t) { peaWhistle(t, 0.45); } },
-  synthgong:   { label: 'Gong (passend zum Countdown)', play(t) { synthGong(t); } },
-  synthgongend:{ label: 'Endgong (passend, 3×)',  play(t) { for (const d of [0, 0.45, 0.9]) synthGong(t + d, d ? 0.8 : 1); } },
   gonglow:     { label: 'Glocke tief',             play(t) { partials(t, GONG_LOW, 0.55); } },
   gonglowend:  { label: 'Glocke tief (3×)',        play(t) { for (const d of [0, 0.3, 0.6]) partials(t + d, GONG_LOW, 0.5); } },
   gong:        { label: 'Pausengong',              play(t) { partials(t, GONG, 0.55); } },
@@ -616,29 +609,51 @@ function updateSum() {
   const one = S.prepare + S.half1 + S.break + S.half2;
   $('sum').textContent = `Eine Spielrunde: ${fmt(one)} + ${fmt(S.changeover)} Wechsel · ${S.rounds} Runden ≈ ${fmtLong(plan.total)}`;
 }
+// Zeit-Stufen: unter 1 Minute sekundengenau, darüber in 5- bzw. 15-Sekunden-Schritten.
+// Gedrückt halten zählt schneller. Auf die Zahl tippen = Zeit direkt eintippen.
+function tierStep(v, dir) {
+  const x = dir > 0 ? v : v - 1;
+  return x < 60 ? 1 : x < 300 ? 5 : 15;
+}
+function parseTime(str) {
+  str = String(str).trim().replace(',', ':').replace('.', ':');
+  if (!str) return NaN;
+  if (str.includes(':')) { const [m, sec] = str.split(':'); return (+m || 0) * 60 + (+sec || 0); }
+  return +str; // nur eine Zahl = Sekunden
+}
 document.querySelectorAll('.stepper').forEach(el => {
-  const key = el.dataset.key, step = +el.dataset.step, count = el.dataset.unit === 'count';
+  const key = el.dataset.key, count = el.dataset.unit === 'count';
   const [lo, hi] = LIMITS[key];
-  el.innerHTML = '<button aria-label="weniger">−</button><output></output><button aria-label="mehr">+</button>';
-  const out = el.querySelector('output');
-  const show = () => out.textContent = count ? S[key] : fmt(S[key]);
-  const change = d => {
-    if (running) return;
-    let v = S[key] + d;
-    if (!count && step > 1) v = Math.round(v / step) * step;
-    S[key] = Math.max(lo, Math.min(hi, v));
-    if (key === 'rounds' && S.startRound > S.rounds) S.startRound = S.rounds;
-    if (key === 'startRound' && S.startRound > S.rounds) S.startRound = S.rounds;
+  el.innerHTML = '<button aria-label="weniger">−</button><input class="val" inputmode="' + (count ? 'numeric' : 'text') + '" enterkeyhint="done"><button aria-label="mehr">+</button>';
+  const inp = el.querySelector('input');
+  const show = () => { if (document.activeElement !== inp) inp.value = count ? S[key] : fmt(S[key]); };
+  const setVal = v => {
+    if (running || !isFinite(v)) { show(); return; }
+    S[key] = Math.max(lo, Math.min(hi, Math.round(v)));
+    if ((key === 'rounds' || key === 'startRound') && S.startRound > S.rounds) S.startRound = S.rounds;
     document.querySelectorAll('.stepper').forEach(s => s._show && s._show());
     settingsChanged();
   };
-  // gedrückt halten = schneller zählen
+  const change = (dir, fast) => {
+    if (count) return setVal(S[key] + dir);
+    const st = tierStep(S[key], dir) * (fast ? 5 : 1);
+    let v = S[key] + dir * st;
+    if (st > 1) v = dir > 0 ? Math.floor(v / st) * st : Math.ceil(v / st) * st; // auf runde Werte
+    setVal(v);
+  };
   for (const [btn, dir] of [[el.children[0], -1], [el.children[2], 1]]) {
-    let hold = null, rep = null;
+    let hold = null, rep = null, n = 0;
     const stop = () => { clearTimeout(hold); clearInterval(rep); };
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); change(dir * step); hold = setTimeout(() => rep = setInterval(() => change(dir * step), 90), 450); });
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault(); n = 0; change(dir, false);
+      hold = setTimeout(() => rep = setInterval(() => change(dir, ++n > 15), 110), 450);
+    });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop);
   }
+  inp.addEventListener('focus', () => { if (running) inp.blur(); else inp.select(); });
+  inp.addEventListener('change', () => { setVal(count ? parseInt(inp.value, 10) : parseTime(inp.value)); inp.blur(); show(); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
+  inp.addEventListener('blur', show);
   el._show = show; show();
 });
 document.querySelectorAll('.sig').forEach(el => {
