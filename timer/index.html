@@ -49,8 +49,25 @@
     font-size: clamp(88px, 30vw, 170px); font-weight: 800; line-height: 1;
     font-variant-numeric: tabular-nums; margin: 6px 0 10px; letter-spacing: -.02em;
   }
-  .bar { height: 10px; border-radius: 99px; background: rgba(0,0,0,.25); overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--cream); border-radius: 99px; }
+  /* Turniertag: ein Kästchen pro Spielrunde, Gruppen- und KO-Phase getrennt */
+  .day { display: flex; gap: 10px; margin: 10px 0 2px; text-align: left; }
+  .day .blk { min-width: 0; }
+  .day .blk.dim { opacity: .55; }
+  .day .lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day .segs { display: flex; gap: 3px; }
+  .day .seg { flex: 1; height: 8px; border-radius: 2px; background: rgba(0,0,0,.28); overflow: hidden; }
+  .day .seg i { display: block; height: 100%; width: 0; background: var(--cream); }
+  .day .ko .seg i { background: var(--gold-lt); }
+  .day .seg.cur { outline: 2px solid var(--cream); outline-offset: 1px; }
+  .day .ko .seg.cur { outline-color: var(--gold-lt); }
+  /* Spielrunde: Abschnitte 1. HZ / Pause / 2. HZ / Wechsel */
+  .rbar { display: flex; gap: 3px; }
+  .rbar .ps { flex: 1 1 0; min-width: 40px; }
+  .rbar .pb { height: 12px; border-radius: 3px; background: rgba(0,0,0,.28); overflow: hidden; }
+  .rbar .pb i { display: block; height: 100%; width: 0; background: var(--cream); }
+  .rbar .pl { font-size: 11px; margin-top: 3px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rbar .ps.cur .pl { opacity: 1; font-weight: 700; }
+  .rsum { display: flex; justify-content: space-between; font-size: 12px; opacity: .75; margin-top: 2px; font-variant-numeric: tabular-nums; }
   .next { margin-top: 12px; font-size: 15px; opacity: .9; min-height: 1.4em; }
   .stage.blink .clock { animation: blink .5s steps(1) infinite; }
   @keyframes blink { 50% { opacity: .35; } }
@@ -110,10 +127,12 @@
   <!-- ===== Timer ===== -->
   <section id="viewRun">
     <div class="stage" id="stage">
-      <div class="round" id="round">Spielrunde 1 von 10</div>
+      <div class="round" id="round">Gruppenphase · Runde 1 von 6</div>
+      <div class="day" id="day"></div>
       <div class="phase" id="phase">Bereit</div>
       <div class="clock" id="clock">0:05</div>
-      <div class="bar"><i id="bar"></i></div>
+      <div class="rbar" id="rbar"></div>
+      <div class="rsum"><span id="rsumL"></span><span id="rsumR"></span></div>
       <div class="next" id="next"></div>
     </div>
 
@@ -146,8 +165,9 @@
 
     <div class="card">
       <h2>Turniertag</h2>
-      <div class="field"><label>Anzahl Spielrunden<small>ohne Finale und Spiel um Platz 3</small></label><div class="stepper" data-key="rounds" data-step="1" data-unit="count"></div></div>
-      <div class="field"><label>Starten bei Spielrunde<small>z.&nbsp;B. nach einer Unterbrechung</small></label><div class="stepper" data-key="startRound" data-step="1" data-unit="count"></div></div>
+      <div class="field"><label>Spielrunden Gruppenphase</label><div class="stepper" data-key="groupRounds" data-step="1" data-unit="count"></div></div>
+      <div class="field"><label>Spielrunden KO-Phase<small>mit Timer, also ohne Finale und Spiel um Platz 3</small></label><div class="stepper" data-key="koRounds" data-step="1" data-unit="count"></div></div>
+      <div class="field"><label>Starten bei Spielrunde<small>über den ganzen Tag gezählt, z.&nbsp;B. nach einer Unterbrechung</small><small id="startLbl"></small></label><div class="stepper" data-key="startRound" data-step="1" data-unit="count"></div></div>
     </div>
 
     <div class="card">
@@ -186,20 +206,20 @@
 
 <script>
 'use strict';
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
 
 /* =========================================================
    Einstellungen
    ========================================================= */
 const DEFAULTS = {
   prepare: 5, half1: 360, break: 20, half2: 360, changeover: 180,
-  rounds: 10, startRound: 1, countdownN: 3,
+  groupRounds: 6, koRounds: 4, rounds: 10, startRound: 1, countdownN: 3,
   signals: { countdown: 'beep', start1: 'whistle', end1: 'gonglow', start2: 'whistle', end2: 'gonglowend' },
-  volume: 0.9, keepAlive: true, v: 5,
+  volume: 0.9, keepAlive: true, v: 6,
 };
 const LIMITS = {
   prepare: [0, 60], half1: [5, 3600], break: [0, 600], half2: [0, 3600], changeover: [0, 1800],
-  rounds: [1, 40], startRound: [1, 40], countdownN: [0, 5],
+  groupRounds: [0, 40], koRounds: [0, 40], rounds: [1, 80], startRound: [1, 80], countdownN: [0, 5],
 };
 const STORE = 'sundowner-turniertimer-v1';
 let S = load();
@@ -212,7 +232,12 @@ function load() {
     if (s.v < 4) { if (s.signals) { if (['gong', 'synthgong'].includes(s.signals.end1)) s.signals.end1 = 'gonglow'; if (['gongend', 'synthgongend'].includes(s.signals.end2)) s.signals.end2 = 'gonglowend'; } s.v = 4; }
     // v5: Anpfiff 2. Halbzeit war durchs Probehören in der Liste auf einen Gong gerutscht -> wieder Pfiff
     if (s.v < 5) { if (s.signals && /gong|bell|ding/.test(s.signals.start2 || '')) s.signals.start2 = 'whistle'; s.v = 5; }
-    return { ...DEFAULTS, ...s, signals: { ...DEFAULTS.signals, ...(s.signals || {}) } };
+    // v6: Spielrunden aufgeteilt in Gruppen- und KO-Phase (bisherige Gesamtzahl bleibt erhalten)
+    if (s.v < 6) { if (s.rounds) { s.groupRounds = Math.min(DEFAULTS.groupRounds, s.rounds); s.koRounds = s.rounds - s.groupRounds; } s.v = 6; }
+    const r = { ...DEFAULTS, ...s, signals: { ...DEFAULTS.signals, ...(s.signals || {}) } };
+    r.rounds = Math.max(1, r.groupRounds + r.koRounds);
+    if (r.groupRounds + r.koRounds < 1) r.groupRounds = 1;
+    return r;
   } catch (e) { return structuredClone(DEFAULTS); }
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
@@ -425,6 +450,14 @@ function buildPlan() {
   events.sort((a, b) => a.t - b.t);
   plan = { phases, events, total: t };
 }
+// Spielrunde r (über den Tag gezählt) -> Gruppenphase/KO-Phase mit Nummer innerhalb der Phase
+function stageOf(r) {
+  return r <= S.groupRounds
+    ? { ko: false, name: 'Gruppenphase', n: r, of: S.groupRounds }
+    : { ko: true, name: 'KO-Phase', n: r - S.groupRounds, of: S.koRounds };
+}
+function roundName(r) { const g = stageOf(r); return `${g.name} · Runde ${g.n} von ${g.of}`; }
+function roundEnd(r) { return r >= S.rounds ? plan.total : roundStart(r + 1); }
 function roundStart(r) {
   const p = plan.phases.find(p => p.round === r);
   return p ? p.start : 0;
@@ -518,28 +551,77 @@ function fmtLong(sec) {
   const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
   return h ? `${h} Std. ${m} Min.` : `${m} Min.`;
 }
+// Turniertag-Leiste (einmal je Ablaufplan aufbauen, danach nur füllen)
+let dayFor = null;
+function buildDay() {
+  const el = $('day'); el.innerHTML = '';
+  const blocks = [[false, S.groupRounds], [true, S.koRounds]].filter(b => b[1] > 0);
+  for (const [ko, n] of blocks) {
+    const b = document.createElement('div');
+    b.className = 'blk' + (ko ? ' ko' : ''); b.style.flex = n + ' 1 0';
+    b.innerHTML = `<div class="lbl">${ko ? 'KO-Phase' : 'Gruppenphase'}</div><div class="segs">${'<div class="seg"><i></i></div>'.repeat(n)}</div>`;
+    el.append(b);
+  }
+  dayFor = plan;
+}
+function renderDay(cur, t) {
+  if (dayFor !== plan) buildDay();
+  const segs = $('day').querySelectorAll('.seg');
+  segs.forEach((s, k) => {
+    const r = k + 1;
+    const f = r < cur ? 1 : r > cur ? 0 : Math.max(0, Math.min(1, (t - roundStart(r)) / (roundEnd(r) - roundStart(r))));
+    s.firstChild.style.width = f * 100 + '%';
+    s.classList.toggle('cur', r === cur);
+  });
+  const curKo = cur <= S.rounds ? stageOf(cur).ko : null;
+  $('day').querySelectorAll('.blk').forEach(b => b.classList.toggle('dim', curKo !== null && b.classList.contains('ko') !== curKo));
+}
+// Spielrunden-Balken: Abschnitte der aktuellen Runde, Breite nach Dauer
+const SHORT = { prepare: 'Start', half1: '1. HZ', break: 'Pause', half2: '2. HZ', changeover: 'Wechsel' };
+let rbarFor = '';
+function renderRound(r, t) {
+  const el = $('rbar');
+  const ph = r ? plan.phases.filter(p => p.round === r) : [];
+  const key = r + '|' + plan.total;
+  if (key !== rbarFor) {
+    rbarFor = key;
+    el.innerHTML = ph.map(p => `<div class="ps" style="flex-grow:${p.dur}"><div class="pb"><i></i></div><div class="pl">${SHORT[p.key]}</div></div>`).join('')
+      || '<div class="ps"><div class="pb"><i style="width:100%"></i></div></div>';
+  }
+  el.querySelectorAll('.ps').forEach((d, k) => {
+    const p = ph[k]; if (!p) return;
+    const f = Math.max(0, Math.min(1, (t - p.start) / p.dur));
+    d.querySelector('i').style.width = f * 100 + '%';
+    d.classList.toggle('cur', t >= p.start - 1e-6 && t < p.start + p.dur);
+  });
+  if (r) {
+    const a = roundStart(r), b = roundEnd(r);
+    $('rsumL').textContent = `Spielrunde ${r} von ${S.rounds}`;
+    $('rsumR').textContent = `${fmt(Math.max(0, t - a))} / ${fmt(b - a)}`;
+  } else { $('rsumL').textContent = ''; $('rsumR').textContent = ''; }
+}
 let lastKey = '';
 function render() {
   const t = now();
   const stage = $('stage');
   if (finished) {
     stage.style.setProperty('--phase', '#3fbf7f');
-    $('round').textContent = `${S.rounds} Spielrunden geschafft`;
+    $('round').textContent = `Alle ${S.rounds} Spielrunden geschafft`;
     $('phase').textContent = 'Fertig';
     $('clock').textContent = '0:00';
-    $('bar').style.width = '100%';
+    renderDay(S.rounds + 1, 0); renderRound(null, plan.total);
     $('next').textContent = 'Jetzt: Finale und Spiel um Platz 3 (ohne Timer)';
     stage.classList.remove('blink');
   } else {
     const i = phaseAt(t), p = plan.phases[i];
     const left = p.start + p.dur - t;
     stage.style.setProperty('--phase', COLORS[p.key]);
-    $('round').textContent = `Spielrunde ${p.round} von ${S.rounds}`;
+    $('round').textContent = roundName(p.round);
+    renderDay(p.round, t); renderRound(p.round, t);
     $('phase').textContent = (!running && t === p.start && i === phaseAt(roundStart(S.startRound)) && p.key === 'prepare') ? 'Bereit' : p.label;
     $('clock').textContent = fmt(left);
-    $('bar').style.width = Math.min(100, (t - p.start) / p.dur * 100) + '%';
     const n = plan.phases[i + 1];
-    $('next').textContent = n ? `Danach: ${n.label}${n.round !== p.round ? ` (Spielrunde ${n.round})` : ''} · ${fmt(n.dur)}` : 'Danach: Spielende, Finalspiele';
+    $('next').textContent = n ? `Danach: ${n.label}${n.round !== p.round ? ` (${stageOf(n.round).ko !== stageOf(p.round).ko ? 'Start ' : ''}${roundName(n.round)})` : ''} · ${fmt(n.dur)}` : 'Danach: Spielende, Finalspiele';
     stage.classList.toggle('blink', !running && t > 0);
   }
   const mb = $('btnMain');
@@ -616,7 +698,8 @@ function settingsChanged() {
 }
 function updateSum() {
   const one = S.prepare + S.half1 + S.break + S.half2;
-  $('sum').textContent = `Eine Spielrunde: ${fmt(one)} + ${fmt(S.changeover)} Wechsel · ${S.rounds} Runden ≈ ${fmtLong(plan.total)}`;
+  $('sum').textContent = `Eine Spielrunde: ${fmt(one)} + ${fmt(S.changeover)} Wechsel · ${S.groupRounds} Gruppen- + ${S.koRounds} KO-Runden ≈ ${fmtLong(plan.total)}`;
+  $('startLbl').textContent = '= ' + roundName(Math.min(S.startRound, S.rounds));
 }
 // Zeit-Stufen: unter 1 Minute sekundengenau, darüber in 5- bzw. 15-Sekunden-Schritten.
 // Gedrückt halten zählt schneller. Auf die Zahl tippen = Zeit direkt eintippen.
@@ -639,7 +722,11 @@ document.querySelectorAll('.stepper').forEach(el => {
   const setVal = v => {
     if (running || !isFinite(v)) { show(); return; }
     S[key] = Math.max(lo, Math.min(hi, Math.round(v)));
-    if ((key === 'rounds' || key === 'startRound') && S.startRound > S.rounds) S.startRound = S.rounds;
+    if (key === 'groupRounds' || key === 'koRounds') {
+      if (S.groupRounds + S.koRounds < 1) S[key] = 1;
+      S.rounds = S.groupRounds + S.koRounds;
+    }
+    if (S.startRound > S.rounds) S.startRound = S.rounds;
     document.querySelectorAll('.stepper').forEach(s => s._show && s._show());
     settingsChanged();
   };
