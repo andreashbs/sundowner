@@ -111,6 +111,19 @@
   .help { font-size: 14px; opacity: .85; line-height: 1.5; }
   .help li { margin-bottom: 6px; }
   .sum { text-align: center; font-size: 14px; opacity: .85; margin: 0 0 14px; }
+  .sync { margin-top: 12px; border-radius: 12px; padding: 10px 12px; font-size: 14px; text-align: center; cursor: pointer; }
+  .sync.ok { background: rgba(63,191,127,.15); border: 1px solid var(--green); }
+  .sync.bad { background: rgba(226,87,76,.2); border: 1px solid var(--red); }
+  .sync.off { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); opacity: .8; }
+  .plan { font-size: 14px; line-height: 1.5; padding: 4px 0 10px; }
+  .plan ul { margin: 6px 0; padding-left: 18px; }
+  .plan .bad { color: #ff9b92; }
+  .plan .ok { color: #8be3b5; }
+  .plan .meta { opacity: .6; font-size: 12px; }
+  .plan .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .plan .btns button { flex: 1; padding: 11px 8px; border-radius: 12px; background: rgba(255,255,255,.12); font-weight: 700; font-size: 14px; }
+  .plan .btns button.go { background: var(--gold); color: var(--ink); }
+  .plan .btns button:disabled { opacity: .4; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -145,6 +158,7 @@
       <button id="btnTest">🔊 Ton testen</button>
       <button id="btnReset">↺ Von vorn</button>
     </div>
+    <div class="sync" id="syncRun" hidden></div>
     <div class="warn" id="warn">Der Bildschirm darf nicht ausgehen, sonst verstummen die Signale. Bitte Auto-Sperre am Handy ausschalten oder das Handy entsperrt lassen.</div>
     <div class="info" id="info"></div>
   </section>
@@ -152,6 +166,11 @@
   <!-- ===== Einstellungen ===== -->
   <section id="viewSet" hidden>
     <p class="sum" id="sum"></p>
+
+    <div class="card">
+      <h2>Abgleich mit dem Spielplan</h2>
+      <div class="plan" id="planBox"></div>
+    </div>
 
     <div class="card">
       <h2>Ablauf einer Spielrunde</h2>
@@ -197,7 +216,7 @@
         <li>Beim iPhone sicherheitshalber den Stummschalter ausschalten.</li>
         <li>„Start“ tippen. Ab dann läuft alles von allein bis zum Ende der letzten Spielrunde.</li>
       </ol>
-      <p>Die App braucht kein Internet. Einstellungen bleiben auf dem Handy gespeichert.</p>
+      <p>Die App braucht kein Internet. Einstellungen bleiben auf dem Handy gespeichert. Mit Internet holt sie sich einmal den aktuellen Spielplan aus dem Manager und prüft, ob die Zeiten passen – vor dem Turniertag also einmal mit Internet öffnen.</p>
       <p style="opacity:.6;font-size:12px">Pfiff: SpliceSound, Countdown: Pastew (beide freesound.org, frei nutzbar unter CC0).</p>
       <p id="ver" style="opacity:.5;font-size:12px"></p>
     </div>
@@ -206,7 +225,7 @@
 
 <script>
 'use strict';
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 
 /* =========================================================
    Einstellungen
@@ -694,7 +713,7 @@ function settingsChanged() {
     nextEv = firstEventFrom(pausedAt);
     finished = false;
   }
-  updateSum(); render();
+  updateSum(); render(); renderSync();
 }
 function updateSum() {
   const one = S.prepare + S.half1 + S.break + S.half2;
@@ -773,15 +792,122 @@ $('btnDefaults').onclick = () => {
   document.querySelectorAll('.sig select').forEach(sel => sel.value = S.signals[sel.parentNode.dataset.sig]);
   $('vol').value = S.volume; $('keepAlive').checked = S.keepAlive;
   if (master) master.gain.value = S.volume;
-  setKeepAlive(); reset(); updateSum();
+  setKeepAlive(); reset(); updateSum(); renderSync();
 };
 $('ver').textContent = 'Version ' + VERSION;
+
+/* =========================================================
+   Abgleich mit dem Spielplan im Manager
+   Der Manager rechnet aus dem echten Zeitplan aus, wie lang eine
+   Spielrunde sein muss und wie viele Runden es gibt (/api/timer).
+   Mit Internet holt der Timer das beim Öffnen ab und merkt es sich,
+   ohne Internet gilt der letzte Stand. Vergleichsregel wie im Manager
+   (lib/logic/timerPlan.ts, checkTimerSettings).
+   ========================================================= */
+const PLAN_API = 'https://manager.sundowner-magdeburg.de/api/timer';
+const PLAN_STORE = 'sundowner-turniertimer-plan';
+let SP = null, syncState = 'idle'; // idle | loading | error
+try { SP = JSON.parse(localStorage.getItem(PLAN_STORE) || 'null'); } catch (e) {}
+{
+  const q = new URLSearchParams(location.search).get('turnier');
+  if (q) {
+    SP = { ...(SP && SP.tournament && SP.tournament.id === q ? SP : {}), id: q };
+    try { localStorage.setItem(PLAN_STORE, JSON.stringify(SP)); } catch (e) {}
+    history.replaceState(null, '', location.pathname);
+  }
+}
+function fetchPlan() {
+  syncState = 'loading'; renderSync();
+  const id = SP && SP.id;
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 8000);
+  fetch(PLAN_API + (id ? '?turnier=' + encodeURIComponent(id) : ''), { cache: 'no-store', signal: ctl.signal })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(d => {
+      SP = { id, tournament: d.tournament, plan: d.plan, checkedAt: d.checkedAt };
+      try { localStorage.setItem(PLAN_STORE, JSON.stringify(SP)); } catch (e) {}
+      syncState = 'idle';
+    })
+    .catch(() => { syncState = 'error'; })
+    .finally(() => { clearTimeout(to); renderSync(); });
+}
+function checkPlan() {
+  const p = SP && SP.plan; if (!p) return null;
+  const round = S.half1 + S.break + S.half2 + S.changeover;
+  const drift = round - p.slotSeconds;
+  const issues = [];
+  if (drift !== 0) issues.push('round');
+  if (p.hasTimes && S.groupRounds !== p.groupRounds) issues.push('group');
+  if (p.hasTimes && S.koRounds !== p.koRounds) issues.push('ko');
+  return { ok: issues.length === 0, round, drift, issues, p };
+}
+function fitHalves(slot, brk, chg) {
+  const play = slot - brk - chg;
+  if (play < 10) return null;
+  const h2 = Math.floor(play / 2);
+  return { half1: play - h2, half2: h2 };
+}
+function adoptPlan() {
+  const p = SP && SP.plan; if (!p || running) return;
+  let h = fitHalves(p.slotSeconds, S.break, S.changeover);
+  if (!h) { S.break = DEFAULTS.break; S.changeover = DEFAULTS.changeover; h = fitHalves(p.slotSeconds, S.break, S.changeover); }
+  if (!h) { S.break = 0; S.changeover = 0; h = fitHalves(p.slotSeconds, 0, 0); }
+  if (h) { S.half1 = h.half1; S.half2 = h.half2; }
+  if (p.hasTimes) {
+    S.groupRounds = p.groupRounds; S.koRounds = p.koRounds;
+    if (S.groupRounds + S.koRounds < 1) S.groupRounds = 1;
+    S.rounds = S.groupRounds + S.koRounds;
+    if (S.startRound > S.rounds) S.startRound = S.rounds;
+  }
+  document.querySelectorAll('.stepper').forEach(s => s._show && s._show());
+  settingsChanged();
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function fmtDate(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}.${m}.${y}`; }
+function renderSync() {
+  const box = $('planBox'), run = $('syncRun');
+  const c = checkPlan();
+  if (!c) {
+    run.hidden = true;
+    box.innerHTML = syncState === 'loading' ? '<p>Hole den Spielplan aus dem Manager …</p>'
+      : `<p>Noch kein Spielplan geladen${syncState === 'error' ? ' – kein Internet oder kein Turnier gefunden' : ''}.</p>
+         <div class="btns"><button id="planFetch">Spielplan holen</button></div>`;
+    const b = $('planFetch'); if (b) b.onclick = fetchPlan;
+    return;
+  }
+  const p = c.p, t = SP.tournament || {};
+  const name = esc(t.name || 'Turnier') + (t.eventDate ? ' · ' + fmtDate(t.eventDate) : '');
+  const rounds = S.groupRounds + S.koRounds;
+  run.hidden = false;
+  run.className = 'sync ' + (c.ok ? 'ok' : 'bad');
+  run.textContent = c.ok ? `✓ Passt zum Spielplan: ${t.name || 'Turnier'}` : `⚠ Passt nicht zum Spielplan: ${t.name || 'Turnier'} – antippen`;
+  run.onclick = () => showTab(true);
+  const li = [];
+  li.push(c.issues.includes('round')
+    ? `<li class="bad">Eine Spielrunde dauert ${fmt(c.round)}, laut Spielplan ${fmt(p.slotSeconds)}. Der Timer läuft pro Runde ${fmt(Math.abs(c.drift))} ${c.drift > 0 ? 'zu lang' : 'zu kurz'}${rounds > 1 ? `, nach ${rounds} Runden ${fmt(Math.abs(c.drift) * rounds)} daneben` : ''}.</li>`
+    : `<li class="ok">Spielrunde ${fmt(c.round)} = Takt im Spielplan</li>`);
+  if (p.hasTimes) {
+    li.push(c.issues.includes('group') ? `<li class="bad">Gruppenphase: Timer ${S.groupRounds}, Spielplan ${p.groupRounds} Runden</li>` : `<li class="ok">Gruppenphase: ${p.groupRounds} Runden</li>`);
+    li.push(c.issues.includes('ko') ? `<li class="bad">KO-Phase: Timer ${S.koRounds}, Spielplan ${p.koRounds} Runden</li>` : `<li class="ok">KO-Phase: ${p.koRounds} Runden${p.setGames ? ' (Finale und Platz 3 ohne Timer)' : ''}</li>`);
+    if (p.firstStart) li.push(`<li>Erster Anpfiff ${esc(p.firstStart)} Uhr – also ${S.prepare ? S.prepare + ' Sekunden vorher' : 'genau dann'} auf Start tippen.</li>`);
+  } else li.push('<li>Im Spielplan stehen noch keine Uhrzeiten, Rundenzahl noch offen.</li>');
+  for (const g of p.gaps || []) li.push(`<li class="bad">Zwischen ${esc(g.from)} und ${esc(g.to)} Uhr liegen ${g.minutes} Min. statt ${p.slotSeconds / 60}: Timer dort anhalten.</li>`);
+  const when = SP.checkedAt ? new Date(SP.checkedAt).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+  box.innerHTML = `<b>${name}</b><ul>${li.join('')}</ul>
+    <div class="meta">${syncState === 'loading' ? 'Prüfe Spielplan …' : syncState === 'error' ? `Kein Internet – Stand vom ${when}` : `Stand vom Spielplan: ${when}`}</div>
+    <div class="btns">${c.ok ? '' : `<button class="go" id="planAdopt"${running ? ' disabled' : ''}>Anpassen</button>`}<button id="planFetch">Neu abgleichen</button></div>
+    ${SP.id ? '<div class="btns"><button id="planCurrent">Stattdessen aktuelles Turnier</button></div>' : ''}`;
+  const cur = $('planCurrent'); if (cur) cur.onclick = () => { SP = { ...SP, id: null }; fetchPlan(); };
+  const a = $('planAdopt'); if (a) a.onclick = adoptPlan;
+  $('planFetch').onclick = fetchPlan;
+}
 
 buildPlan();
 pausedAt = roundStart(Math.min(S.startRound, S.rounds));
 nextEv = firstEventFrom(pausedAt);
 updateSum();
 render();
+renderSync();
+if (navigator.onLine !== false) fetchPlan();
 
 // Offline-Fähigkeit
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
