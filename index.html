@@ -961,6 +961,9 @@
   /* Das Trikot-Post-it liegt auf z-index 900 und würde sonst über der
      Galerie kleben — solange eine Galerie-Ebene offen ist, tritt es zurück. */
   body.gal-locked #trikot-postit { display: none; }
+  /* Zettel nur oben zeigen, damit er beim Scrollen nichts verdeckt */
+  #trikot-postit { transition: opacity 0.25s, visibility 0.25s; }
+  #trikot-postit.is-scrolled { opacity: 0; visibility: hidden; }
 
   .gal-overview {
     display: none;
@@ -2038,6 +2041,11 @@ body{ font-family:'Questrial',sans-serif; }
 .tiles{ gap:6px; }
 .tiles span{ width:58px; height:80px; font-size:64px; background:#0d0c1f; border-radius:6px; box-shadow:0 10px 24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(237,168,59,.25); }
 
+/* Countdown bricht in eine eigene Zeile um, bevor er rechts abgeschnitten wird */
+@media (min-width:901px) and (max-width:1300px){
+  .hero-count{ grid-column:1 / -1; justify-self:start; margin-top:8px; }
+}
+
 /* So funktioniert's: Karten statt schwarzer Balken und grauer Trennlinien */
 .rules-cols{ border-top:0; gap:18px; }
 .rules-cols > div{ border-right:0 !important; margin-right:0 !important; border-bottom:0 !important; }
@@ -2179,7 +2187,7 @@ body{ font-family:'Questrial',sans-serif; }
 
 <section class="news-strip" id="news" aria-label="Neuigkeiten">
   <div class="news-card">
-    <div class="news-kicker">📣 News · Saison 2027</div>
+    <div class="news-kicker">News · Saison 2027</div>
     <div class="news-title">Barby Beach Days und Saison-Opening fallen 2027 aus</div>
     <p class="news-text">Leider müssen die Barby Beach Days und damit das Saison-Opening der Sundowner-Serie für 2027 ausfallen, da es in der Location gebrannt hat und die Wiederaufbauarbeiten sich noch hinziehen werden.</p>
     <p class="news-text">Los geht's trotzdem: am <strong>20. Mai im Montego</strong> mit dem ersten Stop. Danach wie gewohnt alle 2 Wochen donnerstags &ndash; 6 Stops gesamt.</p>
@@ -2351,7 +2359,7 @@ body{ font-family:'Questrial',sans-serif; }
 
         <div class="loc-detail">
           <div class="k">Anlass</div>
-          <div class="v">In Mitten der Barby Beach Days – und ganz nebenbei der offizielle Startschuss unserer Saison.</div>
+          <div class="v">Inmitten der Barby Beach Days – und ganz nebenbei der offizielle Startschuss unserer Saison.</div>
         </div>
         <div class="loc-detail">
           <div class="k">Einlass</div>
@@ -4006,10 +4014,18 @@ function downloadICal() {
 <!-- Trikot PostIt -->
 <div id="trikot-postit" style="position:fixed; top:80px; right:20px; z-index:900; width:260px; background:#FFF5B4; border-radius:3px; padding:22px 22px 24px; box-shadow:4px 6px 22px rgba(0,0,0,0.24); transform:rotate(2.5deg); font-family:'Questrial',sans-serif;">
   <button onclick="document.getElementById('trikot-postit').style.display='none'" style="position:absolute; top:10px; right:13px; background:none; border:none; cursor:pointer; font-size:17px; color:rgba(0,0,0,0.3); padding:0; line-height:1; font-family:sans-serif;">×</button>
-  <div style="font-family:'Fredoka','Badhorse',sans-serif; font-size:22px; font-weight:500; color:#1a1a1a; margin-bottom:10px; line-height:1.2;">Trikots 2027</div>
+  <div style="font-family:'Badhorse','Fredoka',sans-serif; font-size:28px; font-weight:400; color:#1a1a1a; margin-bottom:10px; line-height:1.1;">Trikots 2027</div>
   <div style="font-size:14px; color:rgba(0,0,0,0.65); line-height:1.6; margin-bottom:18px;">Trag dich gern ein, wenn du Interesse an dem Projekt Trikot 2027 hast.</div>
-  <a href="#trikots" onclick="document.getElementById('trikot-postit').style.display='none'" style="display:inline-flex; align-items:center; font-family:'Questrial',sans-serif; font-size:14px; font-weight:600; color:var(--ink); background:var(--gold); text-decoration:none; border-radius:999px; padding:9px 20px; transition:opacity 0.2s;">Eintragen</a>
+  <a href="#trikots" onclick="document.getElementById('trikot-postit').style.display='none'" style="display:inline-flex; align-items:center; font-family:'Questrial',sans-serif; font-size:14px; font-weight:600; color:var(--ink); background:var(--gold); text-decoration:none; border-radius:3px; padding:9px 20px; transition:opacity 0.2s;">Eintragen</a>
 </div>
+<script>
+(function () {
+  var note = document.getElementById('trikot-postit');
+  function update() { note.classList.toggle('is-scrolled', window.scrollY > window.innerHeight * 0.5); }
+  window.addEventListener('scroll', update, { passive: true });
+  update();
+})();
+</script>
 
 <script>
 // ── Snapshot-Fetch + Render (Etappe 2.4) ─────────────────────────────────────
