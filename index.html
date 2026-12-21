@@ -524,11 +524,6 @@
     clip-path:polygon(0 0,100% 0,calc(100% - 10px) 16.6%,100% 33.3%,calc(100% - 10px) 50%,100% 66.6%,calc(100% - 10px) 83.3%,100% 100%,0 100%,10px 83.3%,0 66.6%,10px 50%,0 33.3%,10px 16.6%);
   }
   @media (max-width:600px){ .loc-tape{ font-size:21px; padding:14px 22px; } }
-  /* Klebestreifen mittig: Adresse steht darueber, Anlass darunter */
-  .loc-cancelled .loc-card{ display:flex; flex-direction:column; align-items:flex-start; min-height:500px; }
-  .loc-cancelled .loc-detail{ margin-top:auto; width:100%; }
-  @media (max-width:800px){ .loc-cancelled .loc-tape{ top:250px; } }
-  @media (max-width:600px){ .loc-cancelled .loc-card{ min-height:540px; } .loc-cancelled .loc-tape{ top:270px; } }
 
   .location-wrap{
     display:flex;
@@ -2366,6 +2361,14 @@ body{ font-family:'Questrial',sans-serif; }
         <div class="loc-detail">
           <div class="k">Anlass</div>
           <div class="v">Inmitten der Barby Beach Days – und ganz nebenbei der offizielle Startschuss unserer Saison.</div>
+        </div>
+        <div class="loc-detail">
+          <div class="k">Einlass</div>
+          <div class="v">Ab 14:00 Uhr, freier Eintritt für Besucher, Getränke und Verpflegung vor Ort erhältlich.</div>
+        </div>
+        <div class="loc-detail">
+          <div class="k">Hinweis</div>
+          <div class="v">Gibt's nur einmal im Jahr: über 20 Teams, eigenes Trikot, Wasser in Sichtweite. Verpassen wäre fahrlässig.</div>
         </div>
       </div>
 
