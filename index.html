@@ -524,10 +524,11 @@
     clip-path:polygon(0 0,100% 0,calc(100% - 10px) 16.6%,100% 33.3%,calc(100% - 10px) 50%,100% 66.6%,calc(100% - 10px) 83.3%,100% 100%,0 100%,10px 83.3%,0 66.6%,10px 50%,0 33.3%,10px 16.6%);
   }
   @media (max-width:600px){ .loc-tape{ font-size:21px; padding:14px 22px; } }
-  /* Platz unter dem Text, damit der Klebestreifen nichts verdeckt */
-  .loc-cancelled .loc-card{ min-height:440px; }
-  .loc-cancelled .loc-tape{ top:345px; }
-  @media (max-width:600px){ .loc-cancelled .loc-card{ min-height:520px; } .loc-cancelled .loc-tape{ top:440px; } }
+  /* Klebestreifen mittig: Adresse steht darueber, Anlass darunter */
+  .loc-cancelled .loc-card{ display:flex; flex-direction:column; align-items:flex-start; min-height:500px; }
+  .loc-cancelled .loc-detail{ margin-top:auto; width:100%; }
+  @media (max-width:800px){ .loc-cancelled .loc-tape{ top:250px; } }
+  @media (max-width:600px){ .loc-cancelled .loc-card{ min-height:540px; } .loc-cancelled .loc-tape{ top:270px; } }
 
   .location-wrap{
     display:flex;
