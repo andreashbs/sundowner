@@ -524,6 +524,10 @@
     clip-path:polygon(0 0,100% 0,calc(100% - 10px) 16.6%,100% 33.3%,calc(100% - 10px) 50%,100% 66.6%,calc(100% - 10px) 83.3%,100% 100%,0 100%,10px 83.3%,0 66.6%,10px 50%,0 33.3%,10px 16.6%);
   }
   @media (max-width:600px){ .loc-tape{ font-size:21px; padding:14px 22px; } }
+  /* Platz unter dem Text, damit der Klebestreifen nichts verdeckt */
+  .loc-cancelled .loc-card{ min-height:440px; }
+  .loc-cancelled .loc-tape{ top:345px; }
+  @media (max-width:600px){ .loc-cancelled .loc-card{ min-height:520px; } .loc-cancelled .loc-tape{ top:440px; } }
 
   .location-wrap{
     display:flex;
@@ -961,6 +965,7 @@
   /* Das Trikot-Post-it liegt auf z-index 900 und würde sonst über der
      Galerie kleben — solange eine Galerie-Ebene offen ist, tritt es zurück. */
   body.gal-locked #trikot-postit { display: none; }
+  .form-extra { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   /* Zettel nur oben zeigen, damit er beim Scrollen nichts verdeckt */
   #trikot-postit { transition: opacity 0.25s, visibility 0.25s; }
   #trikot-postit.is-scrolled { opacity: 0; visibility: hidden; }
@@ -2361,14 +2366,6 @@ body{ font-family:'Questrial',sans-serif; }
           <div class="k">Anlass</div>
           <div class="v">Inmitten der Barby Beach Days – und ganz nebenbei der offizielle Startschuss unserer Saison.</div>
         </div>
-        <div class="loc-detail">
-          <div class="k">Einlass</div>
-          <div class="v">Ab 14:00 Uhr, freier Eintritt für Besucher, Getränke und Verpflegung vor Ort erhältlich.</div>
-        </div>
-        <div class="loc-detail">
-          <div class="k">Hinweis</div>
-          <div class="v">Gibt's nur einmal im Jahr: über 20 Teams, eigenes Trikot, Wasser in Sichtweite. Verpassen wäre fahrlässig.</div>
-        </div>
       </div>
 
       <div class="map-placeholder">
@@ -2981,16 +2978,19 @@ body{ font-family:'Questrial',sans-serif; }
 
       <div>
         <form id="trikot-form" style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="form-extra" aria-hidden="true">
+            <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          </div>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div>
               <label style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(250,246,236,0.45); display: block; margin-bottom: 6px;">Name</label>
-              <input type="text" name="name" placeholder="Dein Name" required
+              <input type="text" name="name" placeholder="Dein Name" maxlength="60" required
                 style="width: 100%; background: rgba(250,246,236,0.07); border: 1px solid rgba(250,246,236,0.15); border-radius: 8px; padding: 10px 13px; font-size: 14px; color: var(--cream); outline: none; box-sizing: border-box; transition: border-color 0.2s;"
                 onfocus="this.style.borderColor='rgba(237,168,59,0.5)'" onblur="this.style.borderColor='rgba(250,246,236,0.15)'">
             </div>
             <div>
               <label style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(250,246,236,0.45); display: block; margin-bottom: 6px;">E-Mail</label>
-              <input type="email" name="email" placeholder="deine@mail.de" required
+              <input type="email" name="email" placeholder="deine@mail.de" maxlength="120" required
                 style="width: 100%; background: rgba(250,246,236,0.07); border: 1px solid rgba(250,246,236,0.15); border-radius: 8px; padding: 10px 13px; font-size: 14px; color: var(--cream); outline: none; box-sizing: border-box; transition: border-color 0.2s;"
                 onfocus="this.style.borderColor='rgba(237,168,59,0.5)'" onblur="this.style.borderColor='rgba(250,246,236,0.15)'">
             </div>
@@ -3003,7 +3003,7 @@ body{ font-family:'Questrial',sans-serif; }
           </div>
           <div>
             <label style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(250,246,236,0.45); display: block; margin-bottom: 6px;">Größen <span style="font-weight: 400; text-transform: none; opacity: 0.7;">(optional — z.B. 2×M, 1×L)</span></label>
-            <input type="text" name="groessen" placeholder="z.B. 2×M, 1×L"
+            <input type="text" name="groessen" placeholder="z.B. 2×M, 1×L" maxlength="80"
               style="width: 100%; background: rgba(250,246,236,0.07); border: 1px solid rgba(250,246,236,0.15); border-radius: 8px; padding: 10px 13px; font-size: 14px; color: var(--cream); outline: none; box-sizing: border-box; transition: border-color 0.2s;"
               onfocus="this.style.borderColor='rgba(237,168,59,0.5)'" onblur="this.style.borderColor='rgba(250,246,236,0.15)'">
           </div>
@@ -3149,7 +3149,7 @@ function lookupTeam() {
 
   if (!matched) {
     result.style.display = 'block';
-    result.innerHTML = `<div style="color:rgba(250,246,236,0.5); font-size:13px;">Team „${raw}" nicht gefunden. Tipp: Namen genau so eingeben wie auf Tournify.</div>`;
+    result.innerHTML = `<div style="color:rgba(250,246,236,0.5); font-size:13px;">Team „${_escapeHtmlText(raw)}" nicht gefunden. Tipp: Namen genau so eingeben wie im Leaderboard.</div>`;
     return;
   }
 
@@ -3210,28 +3210,28 @@ function lookupTeam() {
     L.push({ icon:'🏆', label:'Allzeit-Rang',      value:`Platz <strong>${rank}</strong> von ${eligible.length} Teams <span style="font-size:11px;opacity:0.45;font-weight:400;">(Siegquote aller Zeit, mind. 10 Spiele)</span>` });
   if (bestYearEntry) {
     const [yr, ys] = bestYearEntry;
-    L.push({ icon:'🌟', label:'Beste Saison',      value:`<strong>${yr}</strong>: <strong>${Math.round(ys.w/ys.n*100)} % Siegquote</strong> in ${ys.n} Spielen` });
+    L.push({ icon:'🌟', label:'Beste Saison',      value:`<strong>${_escapeHtmlText(yr)}</strong>: <strong>${Math.round(ys.w/ys.n*100)} % Siegquote</strong> in ${ys.n} Spielen` });
   } else {
-    L.push({ icon:'🌟', label:'Saison',            value:`Alle Daten aus <strong>${sortedYears[0]}</strong>` });
+    L.push({ icon:'🌟', label:'Saison',            value:`Alle Daten aus <strong>${_escapeHtmlText(sortedYears[0])}</strong>` });
   }
 
   // ── Right column ──
   const R = [];
   R.push({ icon:'📅', label: sortedYears.length > 1 ? 'Mehrjährig dabei' : 'Dabei seit',
-           value: `<strong>${sortedYears.join(' & ')}</strong>` });
+           value: `<strong>${_escapeHtmlText(sortedYears.join(' & '))}</strong>` });
   R.push({ icon:'👥', label:'Verschiedene Gegner', value:`<strong>${uniqueOpps}</strong> Teams begegnet` });
   if (bestWin) {
     const oppShort = bestWin.opp.length > 20 ? bestWin.opp.slice(0,18) + '…' : bestWin.opp;
-    R.push({ icon:'💪', label:'Größter Triumph',   value:`<strong>${bestWin.my}:${bestWin.their}</strong> gegen ${oppShort}` });
+    R.push({ icon:'💪', label:'Größter Triumph',   value:`<strong>${_escapeHtmlText(bestWin.my)}:${_escapeHtmlText(bestWin.their)}</strong> gegen ${_escapeHtmlText(oppShort)}` });
   }
   if (nemesisEntry && nemesisEntry[1] >= 2)
-    R.push({ icon:'😤', label:'Eure Nemesis',      value:`<strong>${nemesisEntry[0]}</strong><br>${nemesisEntry[1]}× siegreich gegen euch` });
+    R.push({ icon:'😤', label:'Eure Nemesis',      value:`<strong>${_escapeHtmlText(nemesisEntry[0])}</strong><br>${nemesisEntry[1]}× siegreich gegen euch` });
   else if (topOppEntry)
-    R.push({ icon:'⚔️', label:'Meistgespielt',     value:`<strong>${topOppEntry[0]}</strong><br>${topOppEntry[1]} Duelle` });
+    R.push({ icon:'⚔️', label:'Meistgespielt',     value:`<strong>${_escapeHtmlText(topOppEntry[0])}</strong><br>${topOppEntry[1]} Duelle` });
   if (lieblingEntry && lieblingEntry[1] >= 2)
-    R.push({ icon:'🔥', label:'Lieblingsgegner',   value:`<strong>${lieblingEntry[0]}</strong><br>${lieblingEntry[1]}× bezwungen` });
+    R.push({ icon:'🔥', label:'Lieblingsgegner',   value:`<strong>${_escapeHtmlText(lieblingEntry[0])}</strong><br>${lieblingEntry[1]}× bezwungen` });
   else if (lieblingEntry)
-    R.push({ icon:'🔥', label:'Letzter Triumph',   value:`<strong>${lieblingEntry[0]}</strong> besiegt` });
+    R.push({ icon:'🔥', label:'Letzter Triumph',   value:`<strong>${_escapeHtmlText(lieblingEntry[0])}</strong> besiegt` });
 
   const mkFact = f =>
     `<div style="display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(250,246,236,0.07);">
@@ -3244,7 +3244,7 @@ function lookupTeam() {
 
   const nameWasNormalized = matched.toLowerCase() !== raw.toLowerCase();
   const nameLine = nameWasNormalized
-    ? `<div style="font-size:11px;color:rgba(250,246,236,0.35);margin-top:2px;">Gefunden als: ${matched}</div>` : '';
+    ? `<div style="font-size:11px;color:rgba(250,246,236,0.35);margin-top:2px;">Gefunden als: ${_escapeHtmlText(matched)}</div>` : '';
 
   // Daten für Team-Karte global speichern
   window._teamCardData = { teamName: matched, pct, wins, losses, draws, total, rank, rankOf: eligible.length, avgPts, sortedYears };
@@ -3252,7 +3252,7 @@ function lookupTeam() {
   result.style.display = 'block';
   result.innerHTML = `
     <div style="border-top:1px solid rgba(250,246,236,0.1);padding-top:16px;">
-      <div style="font-size:16px;font-weight:700;color:var(--cream);margin-bottom:2px;">${matched}</div>
+      <div style="font-size:16px;font-weight:700;color:var(--cream);margin-bottom:2px;">${_escapeHtmlText(matched)}</div>
       ${nameLine}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:10px;">
         <div>${L.map(mkFact).join('')}</div>
@@ -4031,19 +4031,13 @@ function downloadICal() {
 // ── Snapshot-Fetch + Render (Etappe 2.4) ─────────────────────────────────────
 // Ersetzt die frueher hartcodierten Termine/Leaderboard/Archiv-Bloecke und
 // MATCH_DATA durch vier JSON-Snapshots, die der Turnierorga-Manager beim
-// "Turnier veroeffentlichen" hochlaedt. Lokal (localhost) wird stattdessen
-// ./test-fixtures/*.json gelesen, damit man ohne Live-Bucket testen kann.
+// "Turnier veroeffentlichen" hochlaedt.
 (function () {
-  var isLocalDev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  var SNAPSHOT_BASE_URL = isLocalDev
-    ? "./test-fixtures"
-    : "https://xgsamweaevmihwnxuyvi.supabase.co/storage/v1/object/public/snapshots";
+  var SNAPSHOT_BASE_URL = "https://xgsamweaevmihwnxuyvi.supabase.co/storage/v1/object/public/snapshots";
   var CURRENT_SEASON_YEAR = "2027";
   window.__SEASON_YEAR = CURRENT_SEASON_YEAR;
-  // Test-/Kopie-Eintraege aus dem Manager, die nicht auf die oeffentliche Seite gehoeren.
   var HIDDEN_TOURNAMENT_IDS = {
-    "741a0793-8ea9-4021-a451-ac7b14676b52": true, // "Montego Stop X" (24.02.2027)
-    "a6ed4dfc-9eab-4a57-a46b-e7cbd310ac56": true  // "Montego Stop 3 (Kopie)", ohne Datum
+    "741a0793-8ea9-4021-a451-ac7b14676b52": true
   };
 
   function currentSeasonTournaments(termineSnap) {
@@ -4071,7 +4065,7 @@ function downloadICal() {
     if (rank === 1) return "🥇";
     if (rank === 2) return "🥈";
     if (rank === 3) return "🥉";
-    return rank + ".";
+    return escapeHtml(rank) + ".";
   }
 
   function formatDateTag(iso) {
@@ -4087,7 +4081,7 @@ function downloadICal() {
   }
 
   function pointsLabel(points) {
-    return points + " Punkt" + (points === 1 ? "" : "e");
+    return escapeHtml(points) + " Punkt" + (points === 1 ? "" : "e");
   }
 
   // ---------- Termine ----------
@@ -4155,7 +4149,7 @@ function downloadICal() {
       var badge =
         state === "played" ? '<button type="button" class="badge done" aria-expanded="false"><s>Gespielt</s> · Ergebnisse</button>' :
         state === "full" ? '<span class="badge full">Voll</span>' :
-        state === "open" && t.registrationUrl ? '<a class="badge open" href="' + escapeHtml(t.registrationUrl) + '" target="_blank" rel="noopener">Anmeldung offen</a>' :
+        state === "open" && /^https:\/\//i.test(t.registrationUrl || "") ? '<a class="badge open" href="' + escapeHtml(t.registrationUrl) + '" target="_blank" rel="noopener">Anmeldung offen</a>' :
         state === "open" ? '<span class="badge open">Anmeldung offen</span>' :
         '<span class="badge soon">Bald</span>';
       var note = i === 0 ? "Saisonauftakt · " : i === list.length - 1 ? "Saisonfinale · " : "";
@@ -4241,11 +4235,11 @@ function downloadICal() {
           "<tr>" +
           '<td><span class="lb-rank">' + medalOrRank(row.rank) + "</span></td>" +
           '<td class="lb-team">' + teamStatsLink(row.team) + "</td>" +
-          '<td style="text-align:center;">' + row.participations + "</td>" +
-          '<td style="text-align:center;">' + row.firstPlaces + "</td>" +
-          '<td style="text-align:center;">' + row.secondPlaces + "</td>" +
-          '<td style="text-align:center;">' + row.thirdPlaces + "</td>" +
-          '<td class="lb-points">' + row.points + "</td>" +
+          '<td style="text-align:center;">' + escapeHtml(row.participations) + "</td>" +
+          '<td style="text-align:center;">' + escapeHtml(row.firstPlaces) + "</td>" +
+          '<td style="text-align:center;">' + escapeHtml(row.secondPlaces) + "</td>" +
+          '<td style="text-align:center;">' + escapeHtml(row.thirdPlaces) + "</td>" +
+          '<td class="lb-points">' + escapeHtml(row.points) + "</td>" +
           "</tr>";
       });
       if (!rows) {
@@ -4284,16 +4278,16 @@ function downloadICal() {
     archivSnap.seasons.forEach(function (s) {
       var quote = s.highlight || HOF_QUOTE_FALLBACK[s.year] || "";
       pens +=
-        '<button type="button" class="pen-wrap" aria-expanded="false" aria-controls="hof-' + s.year + '">' +
+        '<button type="button" class="pen-wrap" aria-expanded="false" aria-controls="hof-' + escapeHtml(s.year) + '">' +
         '<div class="pen"><div class="y">' + escapeHtml(s.year) + '</div><div class="t">' + escapeHtml(s.champion || "?") + "</div>" +
         (quote ? '<div class="q">' + hofQuote(quote) + "</div>" : "") + "</div></button>";
       boxes +=
-        '<div class="hof-detail" id="hof-' + s.year + '"><h3>Saison ' + escapeHtml(s.year) + " · " + s.stopsCount + " Stops</h3>" +
+        '<div class="hof-detail" id="hof-' + escapeHtml(s.year) + '"><h3>Saison ' + escapeHtml(s.year) + " · " + escapeHtml(s.stopsCount) + " Stops</h3>" +
         '<div class="podium"><span>🏆 ' + escapeHtml(s.champion || "?") + "</span>" +
         (s.runnerUp ? "<span>🥈 " + escapeHtml(s.runnerUp) + "</span>" : "") +
         (s.third ? "<span>🥉 " + escapeHtml(s.third) + "</span>" : "") + "</div>" +
-        '<span class="archiv-subline" id="as-' + s.year + '" hidden></span>' +
-        '<div class="archiv-stats" id="ast-' + s.year + '">wird berechnet…</div></div>';
+        '<span class="archiv-subline" id="as-' + escapeHtml(s.year) + '" hidden></span>' +
+        '<div class="archiv-stats" id="ast-' + escapeHtml(s.year) + '">wird berechnet…</div></div>';
     });
     pens +=
       '<button type="button" class="pen-wrap unknown" aria-expanded="false" aria-controls="hof-2020">' +

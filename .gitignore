@@ -19,3 +19,7 @@ videos-story/
 
 # Icons des Turniertimers gehören dazu
 !timer/*.png
+
+# Interne Notizen und Serverskripte, gehören nicht auf die öffentliche Seite
+sundowner_security_briefing.md
+trikot_doPost.gs
